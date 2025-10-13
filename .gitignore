@@ -1,0 +1,30 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+.installed.cfg
+
+# IDEA
+.idea/
+.vscode/
+
+# Databricks
+.databricks
+typings/
+
+# Environments
+.env
+.venv
+env/
+venv/
+
+# Ignore all files in databricks/dev_local_jobs/ except __init__.py
+databricks/dev_local_jobs/*
+!databricks/dev_local_jobs/__init__.py
