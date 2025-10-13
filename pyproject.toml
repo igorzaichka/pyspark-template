@@ -1,0 +1,84 @@
+[tool.poetry]
+name = "pyspark-template"
+version = "1.0.0"
+description = "Professional PySpark project template with modern Python tooling"
+authors = ["Your Name <you@example.com>"]
+readme = "README.md"
+packages = [{ include = "src" }]
+
+[tool.poetry.dependencies]
+python = ">=3.11,<3.14"
+pyspark = "3.5.3"
+delta-spark = "3.3.0"
+pandas = "2.2.3"
+numpy = "1.26.4"
+python-dotenv = "1.1.1"
+pydantic = ">=2.7.0"
+pydantic-settings = ">=2.3.0"
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.9.0"
+mypy = "^1.11.0"
+pytest = "^7.4.3"
+pytest-cov = "^4.1.0"
+pre-commit = "^3.5.0"
+coverage = "^7.3.2"
+bandit = {version = "^1.7.0", extras = ["toml"]}
+pytest-xdist = "^3.3.0"
+pytest-benchmark = "^4.0.0"
+pip-audit = "^2.7.0"
+
+[tool.poetry.group.local-databricks.dependencies]
+databricks-bundles = "0.260.0"
+databricks-sdk = { version = "0.57.0", extras = ["notebook"] }
+nbformat = "5.10.4"
+setuptools = "80.9.0"
+
+[tool.poetry.group.databricks-bundle.dependencies]
+databricks-bundles = "0.260.0"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# E/W: pycodestyle  F: pyflakes  B: flake8-bugbear  I: isort
+# C90: mccabe complexity  D: pydocstyle  SIM: flake8-simplify
+select = ["E", "W", "F", "B", "I", "C90", "D", "SIM"]
+ignore = [
+    "E203",   # whitespace before ':' — handled by ruff formatter
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D", "S101"]
+"src/__init__.py" = ["F401"]
+"databricks/notebooks/*" = ["E402", "D", "F821"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.ruff.lint.pydocstyle]
+# numpy-style docstrings — project standard (see copilot-instructions.md)
+convention = "numpy"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+omit = ["tests/*", "venv/*", ".venv/*"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "venv", "build", "dist"]
+skips = ["B101"]  # assert statements are fine in tests

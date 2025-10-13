@@ -1,0 +1,132 @@
+name: PR Code Quality Checks
+run-name: PR Code Quality Checks for ${{ github.head_ref }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  actions: read
+  id-token: write
+  pull-requests: write
+  contents: write
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Install Poetry
+        run: pip install poetry
+
+      - name: Cache Poetry virtual environment
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-py3.11-${{ hashFiles('poetry.lock') }}
+          restore-keys: |
+            venv-${{ runner.os }}-py3.11-
+
+      - name: Install dependencies
+        run: |
+          poetry config virtualenvs.in-project true
+          poetry install --with dev --no-root
+
+      - name: Run Ruff lint
+        run: |
+          poetry run ruff check src tests --output-format=github > ruff_errors.txt 2>&1 || echo "RUFF_FAILED=true" >> $GITHUB_ENV
+
+      - name: Run Ruff format check
+        run: |
+          poetry run ruff format src tests --check >> ruff_errors.txt 2>&1 || echo "RUFF_FORMAT_FAILED=true" >> $GITHUB_ENV
+
+      - name: Run MyPy
+        run: |
+          poetry run mypy src tests > mypy_errors.txt 2>&1 || echo "MYPY_FAILED=true" >> $GITHUB_ENV
+
+      - name: Run SQLFluff
+        run: |
+          if compgen -G "sql/**/*.sql" > /dev/null 2>&1; then
+            poetry run sqlfluff lint sql/**/*.sql > sql_errors.txt 2>&1 || echo "SQL_FAILED=true" >> $GITHUB_ENV
+          else
+            echo "No SQL files found, skipping SQLFluff." > sql_errors.txt
+          fi
+
+      - name: Run dependency vulnerability scan
+        run: |
+          poetry run pip-audit --format markdown > pip_audit_errors.txt 2>&1 || echo "PIP_AUDIT_FAILED=true" >> $GITHUB_ENV
+
+      - name: Comment Ruff Results
+        uses: thollander/actions-comment-pull-request@v3
+        if: ${{ always() && (env.RUFF_FAILED == 'true' || env.RUFF_FORMAT_FAILED == 'true') }}
+        with:
+          comment_tag: ruff_lint
+          filePath: ruff_errors.txt
+
+      - name: Comment MyPy Results
+        uses: thollander/actions-comment-pull-request@v3
+        if: ${{ always() && env.MYPY_FAILED == 'true' }}
+        with:
+          comment_tag: mypy_lint
+          filePath: mypy_errors.txt
+
+      - name: Comment SQL Linter Results
+        uses: thollander/actions-comment-pull-request@v3
+        if: ${{ always() && env.SQL_FAILED == 'true' }}
+        with:
+          comment_tag: sql_lint
+          filePath: sql_errors.txt
+
+      - name: Comment pip-audit Results
+        uses: thollander/actions-comment-pull-request@v3
+        if: ${{ always() && env.PIP_AUDIT_FAILED == 'true' }}
+        with:
+          comment_tag: pip_audit
+          filePath: pip_audit_errors.txt
+
+      - name: Run Tests
+        run: |
+          poetry run pytest tests --cov=src --disable-warnings \
+            --cov-report=xml:coverage.xml \
+            --junitxml=junit/test-results.xml
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: test-results
+          path: junit/test-results.xml
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+      - name: Fail workflow if any checks failed
+        # pip-audit is intentionally advisory-only: transitive dependency issues
+        # and false positives are outside the developer's control and should not
+        # block PRs. Vulnerabilities are still surfaced as a PR comment.
+        if: >
+          env.RUFF_FAILED == 'true' ||
+          env.RUFF_FORMAT_FAILED == 'true' ||
+          env.MYPY_FAILED == 'true' ||
+          env.SQL_FAILED == 'true'
+        run: |
+          echo "One or more quality checks failed. See PR comments for details."
+          exit 1
