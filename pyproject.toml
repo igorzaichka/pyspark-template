@@ -1,3 +1,50 @@
+[tool.poetry]
+name = "pyspark-template"
+version = "1.0.0"
+description = "Professional PySpark project template with modern Python tooling"
+authors = ["Your Name <you@example.com>"]
+readme = "README.md"
+packages = [{ include = "src" }]
+
+[tool.poetry.dependencies]
+python = ">=3.11,<3.12"
+pyspark = "3.5.0"
+delta-spark = "3.2.0"
+pandas = "2.2.3"
+numpy = "1.26.4"
+python-dotenv = "1.1.1"
+
+
+[tool.poetry.group.dev.dependencies]
+black = "^23.11.0"
+isort = "^6.1.0"
+flake8 = "^6.1.0"
+flake8-bugbear = "^24.0.0"
+flake8-docstrings = "^2.1.0"
+flake8-simplify = "^0.16.0"
+mypy = "^1.7.0"
+pytest = "^7.4.3"
+pytest-cov = "^4.1.0"
+pytest-spark = "^0.6.0"
+pre-commit = "^3.5.0"
+pylint = "^3.0.2"
+coverage = "^7.3.2"
+
 [tool.black]
-line-length = 160
+line-length = 120
 target-version = ["py311"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+known_first_party = ["src"]
+skip = ["venv", ".venv"]
+
+[tool.pytest.ini_options]
+addopts = "-q --disable-warnings --cov=src"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

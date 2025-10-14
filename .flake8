@@ -1,4 +1,33 @@
 [flake8]
-max-line-length = 160
+# --- Core Rules ---
+max-line-length = 120
 max-complexity = 10
-; ignore = Q000,W503
+select = B,C,E,F,W,T4,B9
+
+# --- Ignore Rules ---
+# E203: Whitespace before ':', conflicts with Black
+# E266: Too many leading '#' for block comment
+# E501: Line too long (handled by Black)
+# W503: Line break before binary operator (PEP8 allows)
+extend-ignore = E203,E266,E501,W503
+
+# --- Exclusions ---
+exclude =
+    .git,
+    __pycache__,
+    .venv,
+    venv,
+    build,
+    dist,
+    .eggs,
+    .mypy_cache,
+    .pytest_cache,
+    notebooks,
+    logs,
+    data
+
+# --- Docstring & Style ---
+docstring-convention = google
+per-file-ignores =
+    tests/*: D,S101
+    src/__init__.py: F401

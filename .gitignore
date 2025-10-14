@@ -9,11 +9,17 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+dist/
+*.egg-info/
 .installed.cfg
+*.egg
+*.whl
 
-# IDEA
+# IDEs
 .idea/
 .vscode/
+*.sublime-project
+*.sublime-workspace
 
 # Databricks
 .databricks
@@ -21,10 +27,33 @@ typings/
 
 # Environments
 .env
-.venv
+.venv/
 env/
 venv/
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+*.bak
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
 
 # Ignore all files in databricks/dev_local_jobs/ except __init__.py
 databricks/dev_local_jobs/*
 !databricks/dev_local_jobs/__init__.py
+
+# Pytest cache
+.pytest_cache/
+.coverage
+
+# MyPy cache
+.mypy_cache/
+
+# Coverage reports
+htmlcov/
+coverage.xml
+
+# Jupyter
+*.ipynb
