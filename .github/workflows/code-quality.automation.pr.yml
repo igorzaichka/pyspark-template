@@ -1,0 +1,106 @@
+name: PR Code Quality Checks
+run-name: PR Code Quality Checks for ${{ github.head_ref }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  actions: read
+  id-token: write
+  pull-requests: write
+  contents: write
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.11
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install poetry
+          poetry install --with dev --no-root
+
+      - name: Run Python linters and type checks
+        run: |
+          # Initialize files
+          echo "" > isort_errors.txt
+          echo "" > black_errors.txt
+          echo "" > flake8_errors.txt
+          echo "" > mypy_errors.txt
+
+          # Run checks
+          poetry run isort src tests --check-only > isort_errors.txt || true
+          poetry run black src tests --check > black_errors.txt || true
+          poetry run flake8 src tests > flake8_errors.txt || true
+          poetry run mypy src tests > mypy_errors.txt || true
+
+          # Count errors
+          if [[ -s isort_errors.txt || -s black_errors.txt || -s flake8_errors.txt || -s mypy_errors.txt ]]; then
+              echo "PY_ERROR_COUNT=1" >> $GITHUB_ENV
+          else
+              echo "PY_ERROR_COUNT=0" >> $GITHUB_ENV
+          fi
+
+      - name: Run SQLFluff
+        run: |
+          echo "" > sql_errors.txt
+          poetry run sqlfluff lint sql/**/*.sql > sql_errors.txt || true
+          if [[ -s sql_errors.txt ]]; then
+              echo "SQL_ERROR_COUNT=1" >> $GITHUB_ENV
+          else
+              echo "SQL_ERROR_COUNT=0" >> $GITHUB_ENV
+          fi
+
+      - name: Comment Isort Results
+        uses: thollander/actions-comment-pull-request@v2
+        if: ${{ always() }}
+        with:
+          comment_tag: isort_lint
+          filePath: isort_errors.txt
+
+      - name: Comment Black Results
+        uses: thollander/actions-comment-pull-request@v2
+        if: ${{ always() }}
+        with:
+          comment_tag: black_lint
+          filePath: black_errors.txt
+
+      - name: Comment Flake8 Results
+        uses: thollander/actions-comment-pull-request@v2
+        if: ${{ always() }}
+        with:
+          comment_tag: flake8_lint
+          filePath: flake8_errors.txt
+
+      - name: Comment MyPy Results
+        uses: thollander/actions-comment-pull-request@v2
+        if: ${{ always() }}
+        with:
+          comment_tag: mypy_lint
+          filePath: mypy_errors.txt
+
+      - name: Comment SQL Linter Results
+        uses: thollander/actions-comment-pull-request@v2
+        if: ${{ always() }}
+        with:
+          comment_tag: sql_lint
+          filePath: sql_errors.txt
+
+      - name: Run Tests
+        run: |
+          poetry run pytest tests --cov=src --disable-warnings
+
+      - name: Fail workflow if any errors
+        if: ${{ env.PY_ERROR_COUNT != 0 || env.SQL_ERROR_COUNT != 0 }}
+        run: |
+          echo "Validation failed. See PR comments."
+          exit 1

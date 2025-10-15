@@ -1,50 +1,86 @@
 # PySpark Project Template
 
-This repository defines code quality standards, development workflow, and initial set-up guidline.
-The guidelines ensure consistent, maintainable, and stable code while enforcing review and deployment controls.
+This repository provides a professional PySpark template with a modern Python toolchain, consistent quality rules, and clear local development workflow.
 
-## Setup development environment
-TBD
+## Local Development Setup
 
-## Code Style and Quality
+1. **Install Python 3.11+**
 
-**Python Code Style:**
-- [Black](https://github.com/psf/black) - Code formatter, [pyproject.toml](/pyproject.toml) - configuration file
-- [Flake8](https://github.com/PyCQA/flake8) - Code linter, [.flake8](/.flake8) configuration file
+   Download and install Python 3.11 or newer from the [official website](https://www.python.org/downloads/).  
+   Verify the installation:
+   ```bash
+   python --version
+   ```
 
-**SQL Code Style:**
-- [SQLFluff](https://github.com/sqlfluff/sqlfluff) - SQL linter and formatter, [.sqlfluff](/.sqlfluff) - configuration file
+2. **Clone the repository**
+   ```bash
+   git clone <repo_url>
+   cd pyspark-template
+   ```
 
-Code quality checks are also enforced through GitHub Actions on pull requests.
+3. **Install Poetry (if not installed)**
+   ```bash
+   pip install poetry
+   ```
 
-### Set-up Quality Tools
+4. **Install dependencies**
+   ```bash
+   poetry install --with dev
+   # poetry install --with local-databricks if required
+   ```
 
-Install initial libraries for code quality tools:
+5. **Activate virtual environment**
+   ```bash
+   poetry shell
+   ```
+---
+
+## Code Quality and Style
+
+**Python Code Tools**
+- [Black](https://github.com/psf/black): automatic code formatting. [pyproject.toml](/pyproject.toml) - configuration file
+- [Flake8](https://github.com/PyCQA/flake8): style and lint checking. [.flake8](/.flake8) - configuration file
+- [isort](https://github.com/PyCQA/isort): import sorting. [pyproject.toml](/pyproject.toml) - configuration file
+- [mypy](https://github.com/python/mypy): type checking. [mypy.ini](/mypy.ini) - configuration file
+
+**SQL Code Tools**
+- [SQLFluff](https://github.com/sqlfluff/sqlfluff): SQL linter and formatter. [.sqlfluff](/.sqlfluff) - configuration file
+
+
+**Pre-commit Hooks**
+- Ensure linting, formatting, and secret detection before each commit.
+
+### Set Up Quality Tools
 
 ```bash
-# Create and activate virtual environment
-python -m venv .venv
-source .venv/bin/activate  # For Unix/MacOS
-# OR .venv\Scripts\activate  # For Windows
-
-# Install dependencies
-pip install -r code_quality.txt
-
-# Activate pre-commit hooks (required for automatic checks)
 pre-commit install
+pre-commit run --all-files
 ```
 
-#### Using Pre-commit
+---
+## Running tests
 
-Pre-commit hooks will automatically run on staged files when you commit. If any checks fail, the commit will be aborted and issues will be displayed for fixing.
-
-Run Pre-commit on staged files to check and fix issues before committing:
+To run the test suite with coverage reports, use:
 
 ```bash
-# Stage your changes
-git add python_file.py sql_file.sql
-# or all files via git add -A
-
-# Run pre-commit on staged files
-pre-commit run
+poetry run pytest \
+   --cov-config pyproject.toml \
+   --cov=/ \
+   --cov-report=xml \
+   --cov-report=html \
+   --junitxml=junit/test-results.xml \
+   /
 ```
+
+This will generate coverage reports in both XML and HTML formats and output test results in JUnit XML format.
+
+## Commit Process
+
+1. Run all checks:
+   ```bash
+   pre-commit run --all-files
+   pytest
+   ```
+2. Create PR with description and issue link.
+
+---

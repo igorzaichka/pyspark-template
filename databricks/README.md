@@ -53,6 +53,5 @@ For other IDEA tools use - <https://docs.databricks.com/en/dev-tools/databricks-
 
 To get the understanding about databricks.bundles.jobs data classes and attributes/values that can be used for the Job creation follow the steps:
 
-1. In your local environment install `pip install databricks-bundles`
-2. Go to /.venv/lib/python[version]/site-packages/databricks/bundles/jobs/_models/job.py
+1. In your local environment go to /.venv/lib/python[version]/site-packages/databricks/bundles/jobs/_models/job.py
 3. Follow the references for the classes and attributes

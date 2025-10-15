@@ -14,7 +14,6 @@ pandas = "2.2.3"
 numpy = "1.26.4"
 python-dotenv = "1.1.1"
 
-
 [tool.poetry.group.dev.dependencies]
 black = "^23.11.0"
 isort = "^6.1.0"
@@ -29,6 +28,16 @@ pytest-spark = "^0.6.0"
 pre-commit = "^3.5.0"
 pylint = "^3.0.2"
 coverage = "^7.3.2"
+
+[tool.poetry.group.local-databricks.dependencies]
+databricks-bundles = "0.256.0"
+databricks-connect = "15.4.11"
+databricks-sdk = { version = "0.55.0", extras = ["notebook"] }
+nbformat = "5.10.4"
+setuptools = "80.9.0"
+
+[tool.poetry.group.databricks-bundle.dependencies]
+databricks-bundles = "0.256.0"
 
 [tool.black]
 line-length = 120
@@ -48,3 +57,13 @@ python_files = ["test_*.py"]
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+omit = ["tests/*", "venv/*", ".venv/*"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
