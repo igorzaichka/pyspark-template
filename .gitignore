@@ -54,6 +54,7 @@ databricks/dev_local_jobs/*
 # Coverage reports
 htmlcov/
 coverage.xml
+junit/
 
 # Jupyter
 *.ipynb

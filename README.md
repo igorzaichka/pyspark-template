@@ -4,34 +4,42 @@ This repository provides a professional PySpark template with a modern Python to
 
 ## Local Development Setup
 
-1. **Install Python 3.11+**
+1. **Install Java**
 
-   Download and install Python 3.11 or newer from the [official website](https://www.python.org/downloads/).  
+   PySpark requires Java to be installed. Install the default JDK:
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y default-jdk
+   ```
+
+2. **Install Python 3.11+**
+
+   Download and install Python 3.11 or newer from the [official website](https://www.python.org/downloads/).
    Verify the installation:
    ```bash
    python --version
    ```
 
-2. **Clone the repository**
+3. **Clone the repository**
    ```bash
    git clone <repo_url>
    cd pyspark-template
    ```
 
-3. **Install Poetry (if not installed)**
+4. **Install Poetry (if not installed)**
    ```bash
    pip install poetry
    ```
 
-4. **Install dependencies**
+5. **Install dependencies**
    ```bash
    poetry install --with dev
    # poetry install --with local-databricks if required
    ```
 
-5. **Activate virtual environment**
+6. **Activate virtual environment**
    ```bash
-   poetry shell
+   poetry env activate
    ```
 ---
 
@@ -53,8 +61,8 @@ This repository provides a professional PySpark template with a modern Python to
 ### Set Up Quality Tools
 
 ```bash
-pre-commit install
-pre-commit run --all-files
+poetry pre-commit install
+poetry run pre-commit run --all-files
 ```
 
 ---
@@ -63,13 +71,7 @@ pre-commit run --all-files
 To run the test suite with coverage reports, use:
 
 ```bash
-poetry run pytest \
-   --cov-config pyproject.toml \
-   --cov=/ \
-   --cov-report=xml \
-   --cov-report=html \
-   --junitxml=junit/test-results.xml \
-   /
+poetry run pytest --cov-config pyproject.toml --cov=src --cov-report=xml --cov-report=html --junitxml=junit/test-results.xml .
 ```
 
 This will generate coverage reports in both XML and HTML formats and output test results in JUnit XML format.
@@ -78,8 +80,8 @@ This will generate coverage reports in both XML and HTML formats and output test
 
 1. Run all checks:
    ```bash
-   pre-commit run --all-files
-   pytest
+   poetry run pre-commit run --all-files
+   poetry run pytest
    ```
 2. Create PR with description and issue link.
 

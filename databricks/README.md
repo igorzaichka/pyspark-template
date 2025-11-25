@@ -14,7 +14,7 @@ databricks configure --host https://<your-workspace-id>.azuredatabricks.net
 ```
 
 Generate and provide a token from [Databricks PAT](https://docs.databricks.com/dev-tools/auth/pat.html).
-3. **Install Dependencies**  
+3. **Install Dependencies**
 Refer to the [Setup development environment](../README.md) for instructions on installing project dependencies.
 
 4. **Validate databricks bundles**

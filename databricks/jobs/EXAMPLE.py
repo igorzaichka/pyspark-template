@@ -1,5 +1,5 @@
 # Databricks notebook source
-from databricks.bundles.jobs import CronSchedule, Job, Task, NotebookTask, JobEmailNotifications
+from databricks.bundles.jobs import CronSchedule, Job, JobEmailNotifications, NotebookTask, Task
 
 job_name = "EXAMPLE"
 task_name = "example_task"

@@ -1,11 +1,12 @@
 # Databricks notebook source
+import importlib
+
 from databricks.bundles.core import (
     Bundle,
     Resources,
     load_resources_from_current_package_module,
     load_resources_from_package_module,
 )
-import importlib
 
 
 def load_resources(bundle: Bundle) -> Resources:
