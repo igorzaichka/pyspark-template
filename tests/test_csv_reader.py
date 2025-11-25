@@ -1,11 +1,13 @@
+"""Tests for CSV reading functionality with PySpark."""
+
 import tempfile
 from pathlib import Path
 
-from pyspark.sql import SparkSession as sql
+from pyspark.sql import SparkSession
 from pyspark.sql.types import IntegerType, StringType, StructField, StructType
 
 
-def test_read_csv_with_options(spark: sql.SparkSession) -> None:
+def test_read_csv_with_options(spark: SparkSession) -> None:
     """Test reading CSV file with local Spark and specified options."""
     csv_options = {
         "header": "true",
