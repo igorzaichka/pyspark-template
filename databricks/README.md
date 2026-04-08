@@ -17,7 +17,7 @@ Generate and provide a token from [Databricks PAT](https://docs.databricks.com/d
 3. **Install Dependencies**
 Refer to the [Setup development environment](../README.md) for instructions on installing project dependencies.
 
-4. **Validate databricks bundles**
+1. **Validate databricks bundles**
 Run the following commands:
 
 ```bash
@@ -39,7 +39,7 @@ Open the `databricks` folder from your repository in VSCode as the project direc
 Configure the target environment to `dev_local` within the VSCode Databricks extension settings.
 
 4. **Authentication**
-Create a profile for authentication. Use the host URL <https://<your-workspace-id>.azuredatabricks.net>
+Create a profile for authentication. Use the host URL `https://<your-workspace-id>.azuredatabricks.net`
 Choose the authentication type that best suits your needs.
 
 5. **Activate Virtual Environment and Install Dependencies**
@@ -54,4 +54,4 @@ For other IDEA tools use - <https://docs.databricks.com/en/dev-tools/databricks-
 To get the understanding about databricks.bundles.jobs data classes and attributes/values that can be used for the Job creation follow the steps:
 
 1. In your local environment go to /.venv/lib/python[version]/site-packages/databricks/bundles/jobs/_models/job.py
-3. Follow the references for the classes and attributes
+2. Follow the references for the classes and attributes

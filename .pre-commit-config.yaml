@@ -34,9 +34,7 @@ repos:
         args: ["--FIX-EVEN-UNPARSABLE", "--quiet"]
       - id: sqlfluff-lint
 
-  # Isort handled by ruff — no separate hook needed
-
-  # Mypy static typing — uses Poetry-managed env to resolve all project deps
+  # Mypy
   - repo: local
     hooks:
       - id: mypy
@@ -55,3 +53,14 @@ repos:
         name: bandit (security linter)
         args: ["-c", "pyproject.toml"]
         exclude: ^tests/
+
+  # Markdown linting
+  - repo: https://github.com/jackdewinter/pymarkdown
+    rev: v0.9.36
+    hooks:
+      - id: pymarkdown
+        name: pymarkdown (fix)
+        args: [fix]
+      - id: pymarkdown
+        name: pymarkdown (scan)
+        args: [scan]

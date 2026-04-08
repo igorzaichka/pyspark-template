@@ -43,11 +43,9 @@ target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-# E/W: pycodestyle  F: pyflakes  B: flake8-bugbear  I: isort
-# C90: mccabe complexity  D: pydocstyle  SIM: flake8-simplify
 select = ["E", "W", "F", "B", "I", "C90", "D", "SIM"]
 ignore = [
-    "E203",   # whitespace before ':' — handled by ruff formatter
+    "E203",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -62,7 +60,6 @@ max-complexity = 10
 known-first-party = ["src"]
 
 [tool.ruff.lint.pydocstyle]
-# numpy-style docstrings — project standard (see copilot-instructions.md)
 convention = "numpy"
 
 [build-system]
@@ -81,4 +78,11 @@ skip_covered = true
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv", "venv", "build", "dist"]
-skips = ["B101"]  # assert statements are fine in tests
+skips = ["B101"]
+
+[tool.pymarkdown]
+plugins.md013.enabled = false
+plugins.md007.indent = 4
+plugins.md024.siblings_only = true
+plugins.md029.style = "ordered"
+plugins.md041.enabled = false

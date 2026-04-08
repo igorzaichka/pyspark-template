@@ -19,56 +19,62 @@ Professional PySpark template with a modern Python toolchain, comprehensive qual
 
 ## Local Development Setup
 
-1. **Install Java**
+### 1. Install Java
 
-   PySpark requires Java to be installed. Install OpenJDK:
-   ```bash
-   # Linux (Ubuntu/Debian)
-   sudo apt-get update
-   sudo apt-get install -y openjdk-21-jdk
+PySpark requires Java to be installed. Install OpenJDK:
 
-   # macOS
-   brew install openjdk@21
+```bash
+# Linux (Ubuntu/Debian)
+sudo apt-get update
+sudo apt-get install -y openjdk-21-jdk
 
-   # Verify installation
-   java -version
-   ```
+# macOS
+brew install openjdk@21
 
-2. **Install Python 3.11+**
+# Verify installation
+java -version
+```
 
-   Download and install Python 3.11 or newer from the [official website](https://www.python.org/downloads/).
-   Verify the installation:
-   ```bash
-   python --version
-   ```
+### 2. Install Python 3.11+
 
-3. **Clone the repository**
-   ```bash
-   git clone <repo_url>
-   cd pyspark-template
-   ```
+Download and install Python 3.11 or newer from the [official website](https://www.python.org/downloads/).
+Verify the installation:
 
-4. **Install Poetry (if not installed)**
-   ```bash
-   pip install poetry
-   ```
+```bash
+python --version
+```
 
-5. **Install dependencies**
-   ```bash
-   poetry install --with dev
-   # poetry install --with local-databricks if required
-   ```
+### 3. Clone the repository
 
-6. **Activate virtual environment**
-   ```bash
-   poetry shell
-   ```
+```bash
+git clone <repo_url>
+cd pyspark-template
+```
+
+### 4. Install Poetry (if not installed)
+
+```bash
+pip install poetry
+```
+
+### 5. Install dependencies
+
+```bash
+poetry install --with dev
+# poetry install --with local-databricks if required
+```
+
+### 6. Activate virtual environment
+
+```bash
+poetry shell
+```
 
 ---
 
 ## Project Structure
 
-```
+```text
 src/                    # Core application code
   main.py              # Application entry point
   __init__.py          # Package initialisation
@@ -116,6 +122,12 @@ scripts/               # Developer utility scripts
 | Tool | Purpose | Config |
 |------|---------|--------|
 | [SQLFluff](https://github.com/sqlfluff/sqlfluff) | SQL linter/formatter | [.sqlfluff](/.sqlfluff) |
+
+### Markdown Code Tools
+
+| Tool | Purpose | Config |
+|------|---------|--------|
+| [PyMarkdown](https://github.com/jackdewinter/pymarkdown) | Markdown linter/formatter | [pyproject.toml](/pyproject.toml) |
 
 ### Pre-commit Hooks
 
@@ -182,6 +194,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development workflow, branch
 ### "PySpark requires Java to be installed"
 
 Install Java 21:
+
 ```bash
 sudo apt-get install -y openjdk-21-jdk
 ```
@@ -189,6 +202,7 @@ sudo apt-get install -y openjdk-21-jdk
 ### mypy type errors
 
 Ensure all functions have return type annotations:
+
 ```python
 def my_function(arg: str) -> None:
     """Do something."""
@@ -198,6 +212,7 @@ def my_function(arg: str) -> None:
 ### Pre-commit hook failures
 
 Run auto-fix hooks:
+
 ```bash
 make format
 poetry run pre-commit run --all-files

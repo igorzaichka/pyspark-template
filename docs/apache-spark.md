@@ -23,12 +23,12 @@ Links:
 Spark Applications consist of a driver process and a set of executor processes. Spark Application controlled through a driver process called the SparkSession.
 
 1. The driver process runs your main() function, sits on a node in the cluster, and is responsible for:
-    - maintaining information about the Spark Application
-    - responding to a user’s program or input
-    - analyzing, distributing, and scheduling work across the executors
+   - maintaining information about the Spark Application
+   - responding to a user’s program or input
+   - analyzing, distributing, and scheduling work across the executors
 2. The executors are responsible for actually carrying out the work:
-    - executing code assigned to it by the driver
-    - reporting the state of the computation on that executor back to the driver node
+   - executing code assigned to it by the driver
+   - reporting the state of the computation on that executor back to the driver node
 
 The cluster manager controls physical machines and allocates resources to Spark Applications - can be multiple Spark Applications running on a cluster at the same time.
 The Spark UI displays information on the state of your Spark jobs, its environment, and cluster state. The Spark UI is available on port 4040 of the driver node.
@@ -48,12 +48,12 @@ Python and R code Spark translates into code that it then can run on the executo
 Spark has several core abstractions:
 
 1. Structured APIs:
-    - Datasets - for writing statically typed code in Java and Scala
-    - DataFrames - the easiest and most efficient, available in all languages and can span thousands of computers. DataFrames are simply Datasets of Type Row.
-    - SQL Tables
+   - Datasets - for writing statically typed code in Java and Scala
+   - DataFrames - the easiest and most efficient, available in all languages and can span thousands of computers. DataFrames are simply Datasets of Type Row.
+   - SQL Tables
 2. Low-level APIs:
-    - Resilient Distributed Datasets (RDDs)
-    - Distributed Variables
+   - Resilient Distributed Datasets (RDDs)
+   - Distributed Variables
 
 These different abstractions all represent distributed collections of data. Core data structures are immutable.
 
