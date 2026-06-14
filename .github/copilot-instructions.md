@@ -61,17 +61,17 @@
 - Use serverless compute or Photon-enabled clusters where available for cost and performance gains.
 - Tag all resources with `environment`, `owner`, and `cost_center` for FinOps governance.
 
-## Spark 4.0 Awareness
+## Spark 4.0 Runtime Notes
 
-> The template currently targets PySpark 3.5 / Delta 3.3 / DBR 17.3 LTS. When upgrading to Spark 4.x (DBR 18+), note:
+> The template targets PySpark 4.0 / Delta 4.0 / DBR 17.3 LTS. Keep these Spark 4.0 behaviors in mind:
 
-- **ANSI SQL mode is ON by default** — implicit unsafe casts (e.g., string → int) now throw errors instead of returning null.
-- **Legacy datetime rebase configs removed** — use `spark.sql.parquet.int96RebaseModeInRead` (not `spark.sql.legacy.parquet.int96RebaseModeInRead`). The non-legacy names work in both 3.5 and 4.0.
-- **JDK 17+ required** (JDK 8/11 dropped), **Scala 2.13 only** (2.12 dropped).
-- **VARIANT data type** available for semi-structured data (alternative to JSON strings).
-- **`DataFrame.mergeInto`** API available in PySpark for native merge operations.
-- **`clusterBy`** DataFrameWriter API for liquid clustering at write time.
-- **Python 3.9+ required** (3.8 dropped).
+- **ANSI SQL mode is ON by default** — implicit unsafe casts (e.g., string → int) throw errors instead of returning null. Cast explicitly (`F.col(...).cast(...)`) and validate inputs before relying on a conversion.
+- **Legacy datetime rebase configs are removed** — `session.py` and `databricks.yml` already use the non-legacy `spark.sql.parquet.int96RebaseModeInRead` / `...InWrite` keys (not `spark.sql.legacy.parquet.*`).
+- **JDK 17+ required** (JDK 8/11 dropped), **Scala 2.13 only** (2.12 dropped) — satisfied by the template's Java 21 prerequisite.
+- **Python 3.9+ required** (3.8 dropped) — satisfied by the template's Python ≥3.11 requirement.
+- **VARIANT data type** available for semi-structured data (alternative to JSON strings) when needed.
+- **`DataFrame.mergeInto`** API available for native merge operations — `delta_writer.py` currently uses `DeltaTable.merge()`, which remains fully supported.
+- **`clusterBy`** DataFrameWriter API available for liquid clustering at write time — the template currently relies on auto liquid clustering via `spark.databricks.delta.properties.defaults.clustering.auto`.
 
 ## Quality & CI/CD
 

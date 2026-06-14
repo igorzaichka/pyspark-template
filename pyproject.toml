@@ -8,8 +8,8 @@ packages = [{ include = "src" }]
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.14"
-pyspark = "3.5.3"
-delta-spark = "3.3.0"
+pyspark = "4.0.0"
+delta-spark = "4.0.0"
 pandas = "2.2.3"
 numpy = "1.26.4"
 python-dotenv = "1.1.1"
@@ -17,8 +17,9 @@ pydantic = ">=2.7.0"
 pydantic-settings = ">=2.3.0"
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.9.0"
+ruff = "^0.15.0"
 mypy = "^1.11.0"
+sqlfluff = "4.2.2"
 pytest = "^7.4.3"
 pytest-cov = "^4.1.0"
 pre-commit = "^3.5.0"
@@ -29,13 +30,13 @@ pytest-benchmark = "^4.0.0"
 pip-audit = "^2.7.0"
 
 [tool.poetry.group.local-databricks.dependencies]
-databricks-bundles = "0.260.0"
-databricks-sdk = { version = "0.57.0", extras = ["notebook"] }
+databricks-bundles = "1.3.0"
+databricks-sdk = { version = "0.117.0", extras = ["notebook"] }
 nbformat = "5.10.4"
 setuptools = "80.9.0"
 
 [tool.poetry.group.databricks-bundle.dependencies]
-databricks-bundles = "0.260.0"
+databricks-bundles = "1.3.0"
 
 [tool.ruff]
 line-length = 120
@@ -80,9 +81,64 @@ skip_covered = true
 exclude_dirs = ["tests", ".venv", "venv", "build", "dist"]
 skips = ["B101"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-p no:databricks -q --disable-warnings --cov=src"
+markers = [
+    "smoke: mark test as smoke test",
+    "regression: mark test as regression test",
+]
+
+[tool.sqlfluff.core]
+dialect = "databricks"
+templater = "placeholder"
+sql_file_exts = ".sql,.sql.j2,.dml,.ddl"
+max_line_length = 120
+large_file_skip_byte_limit = 0
+
+[tool.sqlfluff.indentation]
+indented_joins = true
+indented_using_on = true
+template_blocks_indent = true
+
+[tool.sqlfluff.rules.capitalisation.keywords]
+capitalisation_policy = "upper"
+
+[tool.sqlfluff.rules.capitalisation.identifiers]
+extended_capitalisation_policy = "lower"
+
+[tool.sqlfluff.rules.capitalisation.functions]
+extended_capitalisation_policy = "upper"
+
+[tool.sqlfluff.rules.capitalisation.literals]
+capitalisation_policy = "upper"
+
+[tool.sqlfluff.rules.capitalisation.types]
+extended_capitalisation_policy = "upper"
+
+[tool.sqlfluff.templater]
+unwrap_wrapped_queries = true
+
+[tool.sqlfluff.templater.placeholder]
+param_regex = '(?i)(?:\$\{\{|\$\{|[{:])(?P<param_name>\w+)(?:\}\}|\})?'
+
 [tool.pymarkdown]
 plugins.md013.enabled = false
 plugins.md007.indent = 4
 plugins.md024.siblings_only = true
 plugins.md029.style = "ordered"
 plugins.md041.enabled = false
+
+[tool.mypy]
+python_version = "3.11"
+namespace_packages = true
+ignore_missing_imports = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+strict_optional = true
+warn_return_any = true
+warn_unused_configs = true
+warn_unused_ignores = true
+no_implicit_reexport = true

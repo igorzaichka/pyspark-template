@@ -7,7 +7,7 @@ Read and follow all instructions in [.github/copilot-instructions.md](.github/co
 
 ## Quick Reference
 
-- **Language**: Python ≥3.11 — PySpark 3.5 / Delta 3.3 / DBR 17.3 LTS
+- **Language**: Python ≥3.11 — PySpark 4.0 / Delta 4.0 / DBR 17.3 LTS
 - **Toolchain**: `ruff` (lint + format), `mypy` (types), `bandit` (security), `pytest` (tests ≥85% coverage)
 - **Run all checks**: `make all` (format → lint → test)
 - **Source code**: `src/` — config, spark session, readers, transformations, writers

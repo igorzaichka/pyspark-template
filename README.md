@@ -113,7 +113,7 @@ scripts/               # Developer utility scripts
 | Tool | Purpose | Config |
 |------|---------|--------|
 | [Ruff](https://docs.astral.sh/ruff/) | Linting + formatting + import sorting (replaces black, flake8, isort) | [pyproject.toml](/pyproject.toml) |
-| [mypy](https://github.com/python/mypy) | Static type checking | [mypy.ini](/mypy.ini) |
+| [mypy](https://github.com/python/mypy) | Static type checking | [pyproject.toml](/pyproject.toml) |
 | [Bandit](https://github.com/PyCQA/bandit) | Security linting | [pyproject.toml](/pyproject.toml) |
 | [pip-audit](https://github.com/pypa/pip-audit) | Dependency vulnerability scanning | — |
 
@@ -121,7 +121,7 @@ scripts/               # Developer utility scripts
 
 | Tool | Purpose | Config |
 |------|---------|--------|
-| [SQLFluff](https://github.com/sqlfluff/sqlfluff) | SQL linter/formatter | [.sqlfluff](/.sqlfluff) |
+| [SQLFluff](https://github.com/sqlfluff/sqlfluff) | SQL linter/formatter | [pyproject.toml](/pyproject.toml) |
 
 ### Markdown Code Tools
 
@@ -163,6 +163,7 @@ poetry run pytest
 ```
 
 This will run all tests with coverage reports generated in:
+
 - `htmlcov/index.html` - HTML coverage report
 - `coverage.xml` - XML coverage report (for CI/CD)
 - `junit/test-results.xml` - JUnit XML report (for CI/CD)
