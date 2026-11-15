@@ -1,4 +1,4 @@
-.PHONY: format lint typecheck test security all help
+.PHONY: format lint typecheck test test-docker security all help
 
 help:  ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*##"}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -16,6 +16,10 @@ typecheck:  ## Run mypy type checks only
 
 test:  ## Run test suite with coverage
 	poetry run pytest
+
+test-docker:  ## Build and run the test suite in a Linux Docker container
+	docker build --file Dockerfile.test --tag pyspark-template-tests .
+	docker run --rm pyspark-template-tests
 
 security:  ## Run bandit security scan and pip-audit vulnerability check
 	poetry run bandit -r src -c pyproject.toml

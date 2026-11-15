@@ -1,21 +1,23 @@
 # Databricks Asset Bundle configuration
 # https://learn.microsoft.com/en-us/azure/databricks/dev-tools/bundles/settings
 bundle:
-  name: <YOUR_BUNDLE_NAME>
-  version: 0.0.1
+  name: medallion_template
   # Databricks CLI 1.3+ required for Python mutators and bundle schema used here.
   databricks_cli_version: ">= 1.3.0"
 
 # Bundle-scoped variables — override per target or at deploy time.
 variables:
+  existing_cluster_id:
+    description: "Unity Catalog-enabled DBR 17.3 LTS compute for the example job."
   spark_version:
     description: "Databricks Runtime version for all cluster definitions."
-    default: "17.3.x-scala2.12"  # DBR 17.3 LTS: Spark 4.0.0, Delta 4.0.0, Python 3.12.3
+    default: "17.3.x-scala2.13"  # DBR 17.3 LTS: Spark 4.0 / Scala 2.13
   node_type:
     description: "Default worker node type."
     default: "Standard_DS3_v2"
   spark_conf:
     description: "Shared Spark config applied to every job cluster."
+    type: complex
     default:
       spark.sql.session.timeZone: "UTC"
       spark.sql.adaptive.enabled: "true"
@@ -49,12 +51,21 @@ variables:
       spark.databricks.delta.properties.defaults.feature.v2Checkpoint: "supported"
       spark.databricks.delta.properties.defaults.feature.allowColumnDefaults: "supported"
 
-experimental:
-  python:
-    mutators: []
-    # Functions called to load resources defined in Python. See jobs/__init__.py
-    resources:
-      - "jobs:load_resources"
+python:
+  # Functions called to load resources defined in Python. See jobs/__init__.py
+  resources:
+    - "jobs:load_resources"
+
+artifacts:
+  application:
+    type: whl
+    path: ..
+    build: poetry build --format wheel
+
+sync:
+  paths:
+    - .
+    - ../examples
 
 targets:
   dev_local:

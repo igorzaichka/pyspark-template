@@ -1,5 +1,29 @@
 # Databricks set-up
 
+## Medallion example
+
+The shared job `medallion_example` builds/installs the project wheel and launches
+`notebooks/example_pipeline.py` with the synced JSON configuration. All business
+logic lives in `src/`; one run executes raw, bronze, and optional silver/gold stages.
+
+Review [the setup guide](../docs/medallion-guide.md), bootstrap catalogs/schemas,
+upload your source CSV, and adapt `examples/customer_pipeline.json` before running.
+Configure the workspace, service principal, and permission placeholders in
+`databricks.yml` for the selected target. Supply a Unity Catalog-enabled DBR 17.3 LTS
+cluster. From an activated Poetry environment and the repository root:
+
+```bash
+poetry build --format wheel
+cd databricks
+databricks bundle validate -t development -v existing_cluster_id=<cluster-id>
+```
+
+Validation is read-only. Deployment and running the shared job are separate operator
+actions. The default `dev_local` target intentionally loads only developer-local
+job definitions; select `development` or `release` for the shared example.
+The job has no schedule, queues runs, and sets `max_concurrent_runs=1`; serialize
+other jobs writing the same pipeline tables as well.
+
 ## Set-up dev-local
 
 ### General Instructions

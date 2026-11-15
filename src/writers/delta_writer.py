@@ -30,8 +30,8 @@ def write_delta(
     df : DataFrame
         DataFrame to write.
     path : str
-        Destination path or Unity Catalog table identifier
-        (e.g. ``/mnt/silver/employees`` or ``catalog.schema.table``).
+        Destination filesystem or Volume path. For named Unity Catalog tables,
+        use ``src.writers.catalog_writer.write_catalog``.
     mode : str
         Write mode — ``"append"`` (default) or ``"overwrite"``.
         Use :func:`merge_delta` for upsert semantics.
@@ -76,7 +76,8 @@ def merge_delta(
     source : DataFrame
         DataFrame containing new or updated records.
     target_path : str
-        Path or Unity Catalog identifier of the target Delta table.
+        Filesystem or Volume path of the target Delta table. For catalog table
+        identifiers, use ``src.writers.catalog_writer.merge_catalog``.
     merge_keys : list[str]
         Column names that uniquely identify a record across source and target
         (e.g. ``["id"]`` or ``["year", "employee_id"]``).
@@ -89,7 +90,7 @@ def merge_delta(
     >>> merge_delta(
     ...     spark,
     ...     source=updated_employees,
-    ...     target_path="/mnt/silver/employees",
+    ...     target_path="/Volumes/main/landing/data/employees",
     ...     merge_keys=["id"],
     ... )
     """

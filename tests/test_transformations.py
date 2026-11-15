@@ -1,11 +1,15 @@
 """Tests for src.transformations.example."""
 
-from pyspark.sql import SparkSession
+from unittest.mock import Mock
+
+import pytest
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql.types import StringType, StructField, StructType
 
 from src.transformations.example import (
     add_ingestion_timestamp,
     filter_active_records,
+    normalize_column_name,
     normalize_column_names,
 )
 
@@ -72,3 +76,32 @@ def test_normalize_column_names_already_normal(spark: SparkSession) -> None:
     df = spark.createDataFrame([(1,)], ["id"])
     result = normalize_column_names(df)
     assert result.columns == ["id"]
+
+
+@pytest.mark.parametrize("columns", [["Customer ID", "customer_id"], ["ID", "ID"]])
+def test_normalize_column_names_rejects_collisions(columns: list[str]) -> None:
+    """Conflicting headers fail before ambiguous Spark column references occur."""
+    df = Mock(spec=DataFrame)
+    df.columns = columns
+    with pytest.raises(ValueError, match="collision"):
+        normalize_column_names(df)
+
+
+@pytest.mark.parametrize("column", ["", "   ", "---"])
+def test_normalize_column_names_rejects_empty_names(spark: SparkSession, column: str) -> None:
+    df = spark.createDataFrame([(1,)], [column])
+    with pytest.raises(ValueError, match="empty"):
+        normalize_column_names(df)
+
+
+def test_normalize_column_names_handles_punctuation_and_metadata(spark: SparkSession) -> None:
+    df = spark.createDataFrame([(1, 2, 3, 4)], [" Customer--ID ", "Display.Name", "_ingested_at", "_run_id"])
+    assert normalize_column_names(df).columns == ["customer_id", "display_name", "_ingested_at", "_run_id"]
+
+
+@pytest.mark.parametrize(
+    ("source", "normalized"),
+    [("UpdatedAt", "updated_at"), ("HTTPStatus", "http_status"), (" _RUN_ID ", "_run_id")],
+)
+def test_normalize_column_name_supports_source_configuration(source: str, normalized: str) -> None:
+    assert normalize_column_name(source) == normalized

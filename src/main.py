@@ -1,15 +1,19 @@
 """Main entry point for PySpark Template Application."""
 
 import logging
+from argparse import ArgumentParser
+from pathlib import Path
 
 from src.config.settings import Settings
+from src.pipelines.customers import run_customer_pipeline
+from src.pipelines.models import load_pipeline_config
 from src.spark.session import create_spark_session
 
 logger = logging.getLogger(__name__)
 
 
-def main() -> None:
-    """Initialise settings, configure logging, and run the application."""
+def main(config_path: str | Path | None = None) -> None:
+    """Initialise Spark and optionally run the configured customer example."""
     settings = Settings()
 
     logging.basicConfig(
@@ -25,12 +29,14 @@ def main() -> None:
     )
     logger.info("SparkSession started (Spark %s)", spark.version)
 
-    # TODO: replace with your ETL pipeline call, for example:
-    # pipeline = MyPipeline(spark, settings)
-    # pipeline.run()
-
-    spark.stop()
+    try:
+        if config_path is not None:
+            run_customer_pipeline(spark, load_pipeline_config(config_path))
+    finally:
+        spark.stop()
 
 
 if __name__ == "__main__":
-    main()
+    parser = ArgumentParser(description="Run the customer medallion pipeline example.")
+    parser.add_argument("--config", type=Path, help="Path to a nonsecret pipeline JSON specification.")
+    main(parser.parse_args().config)

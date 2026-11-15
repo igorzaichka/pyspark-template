@@ -11,6 +11,20 @@ Professional PySpark template with a modern Python toolchain, comprehensive qual
 - **CI/CD**: GitHub Actions for automated quality checks and tests
 - **Documentation**: Apache Spark & Databricks best practices included
 
+## Medallion Batch Example
+
+The template includes append-only raw ingestion, bronze consolidation by business
+key, centrally owned silver SSOT objects, and product-owned gold marts. Gold may
+consume bronze directly. Separate Delta checkpoints track ingestion and processing;
+retries use at-least-once raw delivery and deterministic bronze merges.
+
+Start with [ARCHITECTURE.md](ARCHITECTURE.md) and the
+[batch medallion guide](docs/medallion-guide.md). Configure
+[`examples/customer_pipeline.json`](examples/customer_pipeline.json), review
+[`sql/bootstrap.sql`](sql/bootstrap.sql), and launch the thin Databricks notebook.
+Delta Sharing provisioning is an explicit operator step documented in
+[`docs/delta-sharing.md`](docs/delta-sharing.md).
+
 ## Prerequisites
 
 - **Java 21+**: Required for PySpark/Py4J gateway
@@ -87,6 +101,9 @@ src/                    # Core application code
   transformations/
     example.py         # Example DataFrame transformation functions
   writers/             # Write helpers (Delta, Parquet, etc.)
+  pipelines/           # Raw/bronze stages, checkpoints, and domain orchestration
+
+examples/              # Nonsecret pipeline specifications (no sample business data)
 
 tests/                 # Test suite
   conftest.py          # Pytest configuration and Spark fixture
@@ -155,6 +172,26 @@ Secrets (API keys, database credentials, service principal IDs) must **not** go 
 ---
 
 ## Running Tests
+
+### Linux Docker Container
+
+With Docker running Linux containers, build and run the complete suite:
+
+```bash
+docker build --file Dockerfile.test --tag pyspark-template-tests .
+docker run --rm pyspark-template-tests
+# Or, with make installed:
+make test-docker
+```
+
+The image includes Python 3.12, Java 21, and main/dev dependencies from `poetry.lock`.
+Tests run as a nonroot user with the same 85% coverage requirement. Source code is
+copied into the image; rebuild after changes. No host Python, Java, or Ubuntu
+distribution is required. New containers need network access to download Delta JVM dependencies from Maven.
+To run a focused test, use `docker run --rm pyspark-template-tests python -m pytest tests/test_pipelines.py`.
+
+Docker Desktop on Windows may use its own WSL 2 backend internally; the container
+does not use your Ubuntu distribution. See [Docker's backend documentation](https://docs.docker.com/desktop/features/wsl/).
 
 ### Full Test Suite with Coverage
 

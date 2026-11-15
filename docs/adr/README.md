@@ -42,3 +42,4 @@ What trade-offs are accepted?
 | # | Title | Status | Date |
 |---|-------|--------|------|
 | [001](001-delta-lake-as-storage-layer.md) | Delta Lake as default storage layer | Accepted | 2026-03-29 |
+| [0002](0002-use-batch-medallion-stages.md) | Explicit batch medallion stages | Proposed | 2026-11-15 |
