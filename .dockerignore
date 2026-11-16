@@ -9,8 +9,15 @@
 !src/**
 !tests/
 !tests/**
+!scripts/
+!scripts/**
 !examples/
 !examples/**
+!databricks/
+!databricks/jobs/
+!databricks/jobs/**
+!databricks/notebooks/
+!databricks/notebooks/example_pipeline.py
 **/__pycache__/
 **/*.pyc
 **/.env

@@ -8,35 +8,54 @@ packages = [{ include = "src" }]
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.14"
-pyspark = "4.0.0"
-delta-spark = "4.0.0"
-pandas = "2.2.3"
-numpy = "1.26.4"
-python-dotenv = "1.1.1"
-pydantic = ">=2.7.0"
-pydantic-settings = ">=2.3.0"
+python-dotenv = "1.2.4"
+pydantic = "2.14.3"
+pydantic-settings = "2.16.3"
+
+# Databricks supplies these libraries; install this group for local execution.
+[tool.poetry.group.local-spark]
+optional = true
+
+[tool.poetry.group.local-spark.dependencies]
+# Match the Spark 4.1 runtime family in Databricks Runtime 18 LTS.
+pyspark = "4.1.4"
+delta-spark = "4.4.1"
+# pandas 3 Arrow-backed strings fail Spark 4.1's Arrow serializer.
+pandas = "2.3.3"
+# NumPy 2.5 requires Python 3.12; retain the latest Python 3.11-compatible line.
+numpy = [
+    {version = "2.4.6", python = ">=3.11,<3.12"},
+    {version = "2.5.4", python = ">=3.12,<3.14"},
+]
+pyarrow = "26.0.1"
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.15.0"
-mypy = "^1.11.0"
-sqlfluff = "4.2.2"
-pytest = "^7.4.3"
-pytest-cov = "^4.1.0"
-pre-commit = "^3.5.0"
-coverage = "^7.3.2"
-bandit = {version = "^1.7.0", extras = ["toml"]}
-pytest-xdist = "^3.3.0"
-pytest-benchmark = "^4.0.0"
-pip-audit = "^2.7.0"
+ruff = "0.17.5"
+mypy = "2.4.1"
+sqlfluff = "4.5.0"
+pytest = "9.2.0"
+pytest-cov = "7.1.0"
+pre-commit = "4.7.0"
+coverage = "7.17.3"
+bandit = {version = "1.9.4", extras = ["toml"]}
+pytest-xdist = "3.8.0"
+pytest-benchmark = "5.3.1"
+pip-audit = "2.10.1"
+pip-licenses = "5.5.5"
+pymarkdownlnt = "0.9.42"
+
+[tool.poetry.group.local-databricks]
+optional = true
 
 [tool.poetry.group.local-databricks.dependencies]
-databricks-bundles = "1.3.0"
-databricks-sdk = { version = "0.117.0", extras = ["notebook"] }
-nbformat = "5.10.4"
-setuptools = "80.9.0"
+databricks-sdk = { version = "0.166.0", extras = ["notebook"] }
+nbformat = "5.11.1"
+
+[tool.poetry.group.databricks-bundle]
+optional = true
 
 [tool.poetry.group.databricks-bundle.dependencies]
-databricks-bundles = "1.3.0"
+databricks-bundles = "1.26.0"
 
 [tool.ruff]
 line-length = 120
@@ -64,7 +83,7 @@ known-first-party = ["src"]
 convention = "numpy"
 
 [build-system]
-requires = ["poetry-core"]
+requires = ["poetry-core==2.5.0"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.coverage.run]

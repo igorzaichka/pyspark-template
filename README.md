@@ -68,20 +68,22 @@ cd pyspark-template
 ### 4. Install Poetry (if not installed)
 
 ```bash
-pip install poetry
+python -m pip install poetry==2.5.1
 ```
 
 ### 5. Install dependencies
 
 ```bash
-poetry install --with dev
-# poetry install --with local-databricks if required
+poetry install --with dev,local-spark,databricks-bundle
+# For bundle authoring and interactive Databricks tooling:
+# poetry install --with dev,local-spark,databricks-bundle,local-databricks
 ```
 
 ### 6. Activate virtual environment
 
 ```bash
-poetry shell
+poetry env activate
+# Run the activation command printed above, or use `poetry run <command>`.
 ```
 
 ---
@@ -134,6 +136,10 @@ scripts/               # Developer utility scripts
 | [Bandit](https://github.com/PyCQA/bandit) | Security linting | [pyproject.toml](/pyproject.toml) |
 | [pip-audit](https://github.com/pypa/pip-audit) | Dependency vulnerability scanning | — |
 
+See [dependency groups, full lockfile audits, and connector requirements](docs/dependencies.md).
+The deployed wheel uses Databricks Runtime 18 LTS libraries; local Spark and
+deployment tools are optional dependency groups.
+
 ### SQL Code Tools
 
 | Tool | Purpose | Config |
@@ -178,13 +184,13 @@ Secrets (API keys, database credentials, service principal IDs) must **not** go 
 With Docker running Linux containers, build and run the complete suite:
 
 ```bash
-docker build --file Dockerfile.test --tag pyspark-template-tests .
+docker build --pull --file Dockerfile.test --tag pyspark-template-tests .
 docker run --rm pyspark-template-tests
 # Or, with make installed:
 make test-docker
 ```
 
-The image includes Python 3.12, Java 21, and main/dev dependencies from `poetry.lock`.
+The image includes Python 3.12, Java 21, and main/dev/local-spark/databricks-bundle dependencies from `poetry.lock`.
 Tests run as a nonroot user with the same 85% coverage requirement. Source code is
 copied into the image; rebuild after changes. No host Python, Java, or Ubuntu
 distribution is required. New containers need network access to download Delta JVM dependencies from Maven.

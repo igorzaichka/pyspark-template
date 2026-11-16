@@ -209,6 +209,13 @@ and coverage files live in its filesystem; host runtime installations are not re
 
 ## Cross-cutting
 
+The deployment target is Databricks Runtime 18 LTS (Spark 4.1). Local engines and
+Arrow dependencies belong to the optional `local-spark` group; bundle and notebook
+authoring tools have separate optional groups. The deployed wheel requires only
+application settings libraries and uses the runtime's Spark/Delta stack. Bundles
+use the direct deployment engine and GitHub OIDC authentication. See the
+[dependency audit and connector requirements](docs/dependencies.md).
+
 Configuration uses Pydantic validation and explicit source schemas. Keep credentials out of checked-in JSON and
 logs; resolve source credentials through the deployment's approved secret facilities. Unity Catalog grants, table
 ownership and separate job identities are production governance controls, not inferred from table names.

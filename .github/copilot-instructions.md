@@ -61,9 +61,9 @@
 - Use serverless compute or Photon-enabled clusters where available for cost and performance gains.
 - Tag all resources with `environment`, `owner`, and `cost_center` for FinOps governance.
 
-## Spark 4.0 Runtime Notes
+## Spark 4.1 Runtime Notes
 
-> The template targets PySpark 4.0 / Delta 4.0 / DBR 17.3 LTS. Keep these Spark 4.0 behaviors in mind:
+> Target Databricks Runtime 18 LTS (Spark 4.1). Local tests use PySpark 4.1.4 / Delta 4.4.1. Install `local-spark` for local execution; Databricks supplies its own Spark/Delta libraries.
 
 - **ANSI SQL mode is ON by default** — implicit unsafe casts (e.g., string → int) throw errors instead of returning null. Cast explicitly (`F.col(...).cast(...)`) and validate inputs before relying on a conversion.
 - **Legacy datetime rebase configs are removed** — `session.py` and `databricks.yml` already use the non-legacy `spark.sql.parquet.int96RebaseModeInRead` / `...InWrite` keys (not `spark.sql.legacy.parquet.*`).
@@ -71,7 +71,7 @@
 - **Python 3.9+ required** (3.8 dropped) — satisfied by the template's Python ≥3.11 requirement.
 - **VARIANT data type** available for semi-structured data (alternative to JSON strings) when needed.
 - **`DataFrame.mergeInto`** API available for native merge operations — `delta_writer.py` currently uses `DeltaTable.merge()`, which remains fully supported.
-- **`clusterBy`** DataFrameWriter API available for liquid clustering at write time — the template currently relies on auto liquid clustering via `spark.databricks.delta.properties.defaults.clustering.auto`.
+- **Liquid clustering**: the raw writer explicitly clusters on `_ingested_at`; enable automatic clustering for eligible Unity Catalog tables through supported table DDL.
 
 ## Quality & CI/CD
 

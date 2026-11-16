@@ -7,123 +7,79 @@ on:
     types: [opened, synchronize, reopened]
 
 permissions:
-  actions: read
-  id-token: write
-  pull-requests: write
-  contents: write
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  POETRY_VIRTUALENVS_IN_PROJECT: "true"
+  SPARK_LOCAL_IP: "127.0.0.1"
+  JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2"
+  PYSPARK_SUBMIT_ARGS: "--conf spark.databricks.delta.snapshotPartitions=2 --conf spark.ui.showConsoleProgress=false pyspark-shell"
 
 jobs:
   quality:
+    name: Lint, audit, and test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
-          cache: "pip"
+          python-version: "3.12"
 
       - name: Set up Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: "21"
           distribution: "temurin"
 
-      - name: Install Poetry
-        run: pip install poetry
-
-      - name: Cache Poetry virtual environment
-        uses: actions/cache@v5
-        with:
-          path: .venv
-          key: venv-${{ runner.os }}-py3.11-${{ hashFiles('poetry.lock') }}
-          restore-keys: |
-            venv-${{ runner.os }}-py3.11-
-
-      - name: Install dependencies
+      - name: Install locked dependencies
         run: |
-          poetry config virtualenvs.in-project true
-          poetry install --with dev --no-root
+          python -m pip install --upgrade pip==26.3 poetry==2.5.1
+          poetry sync --only main,dev,local-spark,databricks-bundle --no-root --no-interaction
+          poetry check --lock
 
-      - name: Run Ruff lint
+      - name: Run Ruff
         run: |
-          poetry run ruff check src tests --output-format=github > ruff_errors.txt 2>&1 || echo "RUFF_FAILED=true" >> $GITHUB_ENV
+          poetry run ruff check src tests scripts
+          poetry run ruff format src tests scripts --check
 
-      - name: Run Ruff format check
+      - name: Run mypy
+        run: poetry run mypy src tests scripts
+
+      - name: Run SQLFluff and Markdown checks
         run: |
-          poetry run ruff format src tests --check >> ruff_errors.txt 2>&1 || echo "RUFF_FORMAT_FAILED=true" >> $GITHUB_ENV
+          poetry run sqlfluff lint sql
+          poetry run pymarkdown --config pyproject.toml scan README.md ARCHITECTURE.md docs databricks/README.md
 
-      - name: Run MyPy
+      - name: Run Bandit
+        run: poetry run bandit -r src -c pyproject.toml
+
+      - name: Audit every locked dependency and generate a Python SBOM
+        continue-on-error: true # Advisory scan; findings are retained as an artifact.
+        run: poetry run python scripts/audit_dependencies.py --format cyclonedx-json --output reports/python-sbom.json
+
+      - name: Run tests
         run: |
-          poetry run mypy src tests > mypy_errors.txt 2>&1 || echo "MYPY_FAILED=true" >> $GITHUB_ENV
+          poetry run python -m pytest --cov-report=xml:coverage.xml --junitxml=junit/test-results.xml
 
-      - name: Run SQLFluff
-        run: |
-          if compgen -G "sql/**/*.sql" > /dev/null 2>&1; then
-            poetry run sqlfluff lint sql/**/*.sql > sql_errors.txt 2>&1 || echo "SQL_FAILED=true" >> $GITHUB_ENV
-          else
-            echo "No SQL files found, skipping SQLFluff." > sql_errors.txt
-          fi
+      - name: Build application wheel
+        run: poetry build --format wheel
 
-      - name: Run dependency vulnerability scan
-        run: |
-          poetry run pip-audit --format markdown > pip_audit_errors.txt 2>&1 || echo "PIP_AUDIT_FAILED=true" >> $GITHUB_ENV
-
-      - name: Comment Ruff Results
-        uses: thollander/actions-comment-pull-request@v3
-        if: ${{ always() && (env.RUFF_FAILED == 'true' || env.RUFF_FORMAT_FAILED == 'true') }}
-        with:
-          comment_tag: ruff_lint
-          filePath: ruff_errors.txt
-
-      - name: Comment MyPy Results
-        uses: thollander/actions-comment-pull-request@v3
-        if: ${{ always() && env.MYPY_FAILED == 'true' }}
-        with:
-          comment_tag: mypy_lint
-          filePath: mypy_errors.txt
-
-      - name: Comment SQL Linter Results
-        uses: thollander/actions-comment-pull-request@v3
-        if: ${{ always() && env.SQL_FAILED == 'true' }}
-        with:
-          comment_tag: sql_lint
-          filePath: sql_errors.txt
-
-      - name: Comment pip-audit Results
-        uses: thollander/actions-comment-pull-request@v3
-        if: ${{ always() && env.PIP_AUDIT_FAILED == 'true' }}
-        with:
-          comment_tag: pip_audit
-          filePath: pip_audit_errors.txt
-
-      - name: Run Tests
-        run: |
-          poetry run pytest tests --cov=src --disable-warnings \
-            --cov-report=xml:coverage.xml \
-            --junitxml=junit/test-results.xml
-
-      - name: Upload test results
-        uses: actions/upload-artifact@v7
+      - name: Upload test, coverage, and audit reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
-          name: test-results
-          path: junit/test-results.xml
-
-      - name: Upload coverage report
-        uses: actions/upload-artifact@v7
-        if: ${{ always() }}
-        with:
-          name: coverage-report
-          path: coverage.xml
-
-      - name: Fail workflow if any checks failed
-        if: >
-          env.RUFF_FAILED == 'true' ||
-          env.RUFF_FORMAT_FAILED == 'true' ||
-          env.MYPY_FAILED == 'true' ||
-          env.SQL_FAILED == 'true'
-        run: |
-          echo "One or more quality checks failed. See PR comments for details."
-          exit 1
+          name: quality-reports
+          path: |
+            junit/test-results.xml
+            coverage.xml
+            reports/python-sbom*.json
+          retention-days: 14

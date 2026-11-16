@@ -2,16 +2,35 @@
 # https://learn.microsoft.com/en-us/azure/databricks/dev-tools/bundles/settings
 bundle:
   name: medallion_template
-  # Databricks CLI 1.3+ required for Python mutators and bundle schema used here.
-  databricks_cli_version: ">= 1.3.0"
+  engine: direct
+  # Match the CLI used by CI and the Python resource models.
+  databricks_cli_version: "= 1.26.0"
 
 # Bundle-scoped variables — override per target or at deploy time.
 variables:
+  deployment_name:
+    description: "Branch or team label used to isolate development deployments."
+    default: "local"
+  environment:
+    description: "Environment label for resource tags."
+    default: "dev"
+  run_as_service_principal:
+    description: "Application ID of the runtime service principal for shared targets."
+    default: "configure-for-shared-targets"
+  engineering_group:
+    description: "Workspace group receiving shared-target permissions."
+    default: "configure-for-shared-targets"
+  permissions_level:
+    description: "Shared engineering group permission level."
+    default: "CAN_MANAGE"
+  trigger_pause_status:
+    description: "PAUSED or UNPAUSED for deployed schedules and triggers."
+    default: "PAUSED"
   existing_cluster_id:
-    description: "Unity Catalog-enabled DBR 17.3 LTS compute for the example job."
+    description: "Unity Catalog-enabled DBR 18 LTS compute for the example job."
   spark_version:
     description: "Databricks Runtime version for all cluster definitions."
-    default: "17.3.x-scala2.13"  # DBR 17.3 LTS: Spark 4.0 / Scala 2.13
+    default: "18.x-scala2.13"  # DBR 18 LTS: Spark 4.1 / Scala 2.13
   node_type:
     description: "Default worker node type."
     default: "Standard_DS3_v2"
@@ -52,6 +71,7 @@ variables:
       spark.databricks.delta.properties.defaults.feature.allowColumnDefaults: "supported"
 
 python:
+  venv_path: ../.venv
   # Functions called to load resources defined in Python. See jobs/__init__.py
   resources:
     - "jobs:load_resources"
@@ -74,20 +94,16 @@ targets:
     # - Artifacts loaded to /Workspace/Users/${workspace.current_user.userName}/.bundle/
     mode: development
     default: true
-    run_as:
-      service_principal_name: <YOUR_DEV_SERVICE_PRINCIPAL_ID>
     permissions:
     - user_name: ${workspace.current_user.userName}
       level: CAN_MANAGE
-    workspace:
-      host: https://<your-dev-workspace-id>.azuredatabricks.net
 
   development:
     presets:
-      name_prefix: "[GITHUB_BRANCH_DEPLOYMENT]"
-      trigger_pause_status: TRIGGER_PAUSE_STATUS_PLACEHOLDER
+      name_prefix: "[${var.deployment_name}]"
+      trigger_pause_status: ${var.trigger_pause_status}
       tags:
-        environment: ENV_PLACEHOLDER
+        environment: ${var.environment}
         # project: PROJECT_NAME_PLACEHOLDER
         # owner: OWNER_PLACEHOLDER
         # cost_center: COST_CENTER_PLACEHOLDER
@@ -95,20 +111,20 @@ targets:
         # department: DEPARTMENT_PLACEHOLDER
     default: false
     run_as:
-      service_principal_name: "DATABRICKS_SP_ID_PLACEHOLDER"
+      service_principal_name: ${var.run_as_service_principal}
     permissions:
-      - service_principal_name: "DATABRICKS_SP_ID_PLACEHOLDER"
+      - service_principal_name: ${var.run_as_service_principal}
         level: CAN_MANAGE
-      - group_name: DATABRICKS_ENV_GROUP_PLACEHOLDER
-        level: PERMISSIONS_LEVEL_PLACEHOLDER
+      - group_name: ${var.engineering_group}
+        level: ${var.permissions_level}
     workspace:
-      root_path: /Workspace/bundles/GITHUB_BRANCH_DEPLOYMENT/${bundle.name}/${bundle.target}
+      root_path: /Workspace/bundles/${var.deployment_name}/${bundle.name}/${bundle.target}
 
   release:
     presets:
-      trigger_pause_status: TRIGGER_PAUSE_STATUS_PLACEHOLDER
+      trigger_pause_status: ${var.trigger_pause_status}
       tags:
-        environment: ENV_PLACEHOLDER
+        environment: ${var.environment}
         # project: PROJECT_NAME_PLACEHOLDER
         # owner: OWNER_PLACEHOLDER
         # cost_center: COST_CENTER_PLACEHOLDER
@@ -116,11 +132,11 @@ targets:
         # department: DEPARTMENT_PLACEHOLDER
     default: false
     run_as:
-      service_principal_name: "DATABRICKS_SP_ID_PLACEHOLDER"
+      service_principal_name: ${var.run_as_service_principal}
     permissions:
-      - service_principal_name: "DATABRICKS_SP_ID_PLACEHOLDER"
+      - service_principal_name: ${var.run_as_service_principal}
         level: CAN_MANAGE
-      - group_name: DATABRICKS_ENV_GROUP_PLACEHOLDER
-        level: PERMISSIONS_LEVEL_PLACEHOLDER
+      - group_name: ${var.engineering_group}
+        level: ${var.permissions_level}
     workspace:
       root_path: /Workspace/bundles/release/${bundle.name}

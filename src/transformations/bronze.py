@@ -54,7 +54,15 @@ def prepare_bronze(df: DataFrame, *, keys: list[str], sequence_by: list[str]) ->
         raise ValueError("Business keys and sequence_by columns must not contain null values")
 
     business_columns = sorted(set(normalized.columns) - _TECHNICAL_COLUMNS)
-    record_json = F.to_json(F.struct(*[F.col(column) for column in business_columns]), {"ignoreNullFields": "false"})
+    record_json = F.to_json(
+        F.struct(*[F.col(column) for column in business_columns]),
+        {
+            "ignoreNullFields": "false",
+            "timeZone": "UTC",
+            "timestampFormat": "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
+            "timestampNTZFormat": "yyyy-MM-dd'T'HH:mm:ss.SSSSSS",
+        },
+    )
     hashed = normalized.withColumn("_record_hash", F.sha2(record_json, 256))
     ordering = [F.col(column).desc() for column in [*sequence_by, "_record_hash"]]
     latest = Window.partitionBy(*keys).orderBy(*ordering)

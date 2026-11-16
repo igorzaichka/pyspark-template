@@ -41,21 +41,11 @@ def test_prepare_bronze_prefers_source_sequence_then_ingestion(spark: SparkSessi
 
 def test_prepare_bronze_hash_breaks_sequence_ties(spark: SparkSession) -> None:
     df = spark.createDataFrame([("1", "Alice", _LATER, _LATER, "run"), ("1", "Bob", _LATER, _LATER, "run")], _SCHEMA)
-    expected_hash = F.sha2(
-        F.to_json(
-            F.struct(
-                F.col("Customer ID").alias("customer_id"),
-                F.col("Name").alias("name"),
-                F.col("Updated At").alias("updated_at"),
-            ),
-            {"ignoreNullFields": "false"},
-        ),
-        256,
-    )
-    expected = df.withColumn("expected_hash", expected_hash).orderBy(F.col("expected_hash").desc()).limit(1)
+    candidates = prepare_bronze(df, keys=["customer_id", "name"], sequence_by=["updated_at", "_ingested_at"])
+    expected = candidates.orderBy(F.col("_record_hash").desc()).limit(1)
     result = prepare_bronze(df.repartition(2), keys=["customer_id"], sequence_by=["updated_at", "_ingested_at"])
-    assert result.join(expected, result.name == expected.Name).count() == 1
-    assert result.join(expected, result._record_hash == expected.expected_hash).count() == 1
+    assert result.exceptAll(expected).isEmpty()
+    assert expected.exceptAll(result).isEmpty()
 
 
 def test_prepare_bronze_hash_ignores_metadata_and_column_order(spark: SparkSession) -> None:
@@ -70,6 +60,24 @@ def test_prepare_bronze_hash_ignores_metadata_and_column_order(spark: SparkSessi
     second = prepare_bronze(reordered, keys=["customer_id"], sequence_by=["updated_at"])
     assert first.select("_record_hash").exceptAll(second.select("_record_hash")).count() == 0
     assert first.filter(F.length("_record_hash") == 64).count() == 1
+
+
+@pytest.mark.parametrize("timestamp_type", ["TIMESTAMP", "TIMESTAMP_NTZ"])
+def test_prepare_bronze_preserves_microseconds_in_tie_breaks(spark: SparkSession, timestamp_type: str) -> None:
+    schema = f"id STRING, version INT, observed_at {timestamp_type}, _ingested_at TIMESTAMP, _run_id STRING"
+    rows = [
+        ("1", 1, _LATER.replace(microsecond=100001), _LATER, "run"),
+        ("1", 1, _LATER.replace(microsecond=100002), _LATER, "run"),
+    ]
+    source = spark.createDataFrame(rows, schema).coalesce(1)
+    candidates = prepare_bronze(source, keys=["id", "observed_at"], sequence_by=["version", "_ingested_at"])
+    assert candidates.select("_record_hash").distinct().count() == 2
+
+    first = prepare_bronze(source, keys=["id"], sequence_by=["version", "_ingested_at"])
+    reversed_source = spark.createDataFrame(list(reversed(rows)), schema).coalesce(1)
+    second = prepare_bronze(reversed_source, keys=["id"], sequence_by=["version", "_ingested_at"])
+    assert first.exceptAll(second).isEmpty()
+    assert second.exceptAll(first).isEmpty()
 
 
 @pytest.mark.parametrize(

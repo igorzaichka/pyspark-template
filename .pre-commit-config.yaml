@@ -20,9 +20,9 @@ repos:
 
   # Python code linting + formatting (replaces black, flake8, isort)
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.17
+    rev: v0.17.5
     hooks:
-      - id: ruff
+      - id: ruff-check
         name: ruff (lint + auto-fix)
         args: [--fix]
       - id: ruff-format
@@ -30,7 +30,7 @@ repos:
 
   # SQL linting / formatting (for Spark SQL files)
   - repo: https://github.com/sqlfluff/sqlfluff
-    rev: 4.2.2
+    rev: 4.5.0
     hooks:
       - id: sqlfluff-fix
         args: ["--FIX-EVEN-UNPARSABLE", "--quiet"]
@@ -45,7 +45,7 @@ repos:
         entry: poetry run mypy
         types: [python]
         pass_filenames: false
-        args: [src, tests]
+        args: [src, tests, scripts]
 
   # Security scanning
   - repo: https://github.com/PyCQA/bandit
@@ -58,7 +58,7 @@ repos:
 
   # Markdown linting
   - repo: https://github.com/jackdewinter/pymarkdown
-    rev: v0.9.38
+    rev: v0.9.42
     hooks:
       - id: pymarkdown
         name: pymarkdown (fix)

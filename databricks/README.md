@@ -1,81 +1,97 @@
-# Databricks set-up
+# Databricks setup
 
-## Medallion example
+## Tooling and runtime
 
-The shared job `medallion_example` builds/installs the project wheel and launches
-`notebooks/example_pipeline.py` with the synced JSON configuration. All business
-logic lives in `src/`; one run executes raw, bronze, and optional silver/gold stages.
+Use Databricks CLI **1.26.0**, Poetry **2.5.1**, and Unity Catalog-enabled
+**Databricks Runtime 18 LTS** compute. The CLI is a separate executable, not the
+legacy Python `databricks-cli` package. Install it using the
+[official instructions](https://docs.databricks.com/aws/en/dev-tools/cli/install).
 
-Review [the setup guide](../docs/medallion-guide.md), bootstrap catalogs/schemas,
-upload your source CSV, and adapt `examples/customer_pipeline.json` before running.
-Configure the workspace, service principal, and permission placeholders in
-`databricks.yml` for the selected target. Supply a Unity Catalog-enabled DBR 17.3 LTS
-cluster. From an activated Poetry environment and the repository root:
+From the repository root:
 
 ```bash
+poetry config virtualenvs.in-project true
+poetry install --with dev,local-spark,databricks-bundle,local-databricks
+databricks version
+```
+
+The bundle loads Python resource definitions from `../.venv`. Deployment-only CI
+installs `--only databricks-bundle --no-root`; it does not download a local Spark
+engine. The application wheel uses Databricks' managed Spark/Delta libraries.
+See [dependency groups and audit commands](../docs/dependencies.md).
+
+## Configure and validate
+
+The shared `medallion_example` job installs the wheel and calls the thin notebook
+with `examples/customer_pipeline.json`. Review the
+[medallion setup guide](../docs/medallion-guide.md), provision catalogs/schemas and
+grants, and adapt the input specification first. Set these environment variables
+or equivalent `--var name=value` overrides; IDs and group names are configuration,
+not credentials:
+
+```bash
+export DATABRICKS_HOST="https://<workspace>.azuredatabricks.net"
+export BUNDLE_VAR_existing_cluster_id="<18-lts-cluster-id>"
+export BUNDLE_VAR_run_as_service_principal="<runtime-principal-application-id>"
+export BUNDLE_VAR_engineering_group="<workspace-engineering-group>"
+export BUNDLE_VAR_deployment_name="<branch-or-team-label>"
+export BUNDLE_VAR_environment=dev
+databricks auth login --host "$DATABRICKS_HOST"
 poetry build --format wheel
 cd databricks
-databricks bundle validate -t development -v existing_cluster_id=<cluster-id>
+databricks bundle validate --target development
 ```
 
-Validation is read-only. Deployment and running the shared job are separate operator
-actions. The default `dev_local` target intentionally loads only developer-local
-job definitions; select `development` or `release` for the shared example.
-The job has no schedule, queues runs, and sets `max_concurrent_runs=1`; serialize
-other jobs writing the same pipeline tables as well.
+Use PowerShell's `$env:NAME="value"` syntax on Windows. Validation requires access
+to the selected workspace. The default `dev_local` target loads only definitions
+under `dev_local_jobs/`; it is intentionally empty until you add local jobs.
+Use `development` or `release` for the shared example. Jobs queue runs and allow
+one concurrent run; also serialize other jobs writing the same pipeline tables.
 
-## Set-up dev-local
+## Direct deployment
 
-### General Instructions
+`bundle.engine: direct` explicitly calls Databricks APIs without Terraform. The
+pinned CLI supports automatic migration of existing Terraform-backed bundle state.
+For existing deployments, retain the same bundle name, target, workspace root path,
+and development label before migrating. Review removed configuration fields:
+the direct engine resets them to defaults. See
+[the migration guide](https://docs.databricks.com/aws/en/dev-tools/bundles/direct).
 
-1. **Install Python**
-Download and install Python from [Python Downloads](https://www.python.org/downloads/).
-2. **Install Databricks CLI**
-Follow the guide to install the Databricks CLI: [Install Databricks CLI](https://docs.databricks.com/dev-tools/cli/install.html). Configure it using:
+After validation, operators can review a plan and deploy:
 
 ```bash
-databricks configure --host https://<your-workspace-id>.azuredatabricks.net
+databricks bundle plan --target development
+databricks bundle deploy --target development
 ```
 
-Generate and provide a token from [Databricks PAT](https://docs.databricks.com/dev-tools/auth/pat.html).
-3. **Install Dependencies**
-Refer to the [Setup development environment](../README.md) for instructions on installing project dependencies.
+These commands change workspace resources only when run by an operator or the
+manually dispatched workflow. This repository update does not deploy anything.
 
-1. **Validate databricks bundles**
-Run the following commands:
+## GitHub deployment workflow
 
-```bash
-cd databricks
-databricks bundle validate
-```
+The manual workflow installs the pinned CLI and uses
+[GitHub OIDC federation](https://docs.databricks.com/aws/en/dev-tools/auth/provider-github).
+Configure a service-principal federation policy for each protected GitHub
+environment, then add these GitHub environment variables:
 
-For more details, visit [Databricks Bundle Commands](https://docs.databricks.com/aws/dev-tools/cli/bundle-commands.html).
+| Variable | Value |
+| --- | --- |
+| `DATABRICKS_HOST` | Workspace HTTPS URL |
+| `DATABRICKS_CLIENT_ID` | Deployment service principal application ID |
+| `DATABRICKS_RUN_AS_CLIENT_ID` | Runtime service principal application ID |
+| `DATABRICKS_CLUSTER_ID` | Existing Unity Catalog-enabled 18 LTS compute |
+| `DATABRICKS_ENGINEERING_GROUP` | Group receiving job permissions |
 
-### VSCode Extension for Databricks
+Grant the deployment identity permission to deploy resources and use the run-as
+identity; grant the runtime identity access to compute, source data, and tables.
+The workflow passes bundle variables directly, checks required values, and
+serializes deployments. It no longer fetches long-lived client secrets or rewrites
+YAML with `sed`. Application secrets still belong in approved secret facilities.
 
-1. **Install VSCode Extension**
-Install the Databricks VSCode extension by following the instructions provided here: [Databricks VSCode Extension](https://docs.databricks.com/aws/en/dev-tools/vscode-ext.html).
+## Editor support
 
-2. **Configure Project**
-Open the `databricks` folder from your repository in VSCode as the project directory.
-
-3. **Set Target**
-Configure the target environment to `dev_local` within the VSCode Databricks extension settings.
-
-4. **Authentication**
-Create a profile for authentication. Use the host URL `https://<your-workspace-id>.azuredatabricks.net`
-Choose the authentication type that best suits your needs.
-
-5. **Activate Virtual Environment and Install Dependencies**
-Activate your Python virtual environment and install the necessary dependencies from databricks/requirements.txt
-
-### Other tools
-
-For other IDEA tools use - <https://docs.databricks.com/en/dev-tools/databricks-connect/python>
-
-## databricks.bundles.jobs classes
-
-To get the understanding about databricks.bundles.jobs data classes and attributes/values that can be used for the Job creation follow the steps:
-
-1. In your local environment go to /.venv/lib/python[version]/site-packages/databricks/bundles/jobs/_models/job.py
-2. Follow the references for the classes and attributes
+Open `databricks/` in the Databricks VS Code extension and select an authenticated
+workspace/profile and target. Use the repository-root `.venv`; there is no
+`databricks/requirements.txt`. Interactive SDK helpers are optional. Databricks
+Connect requires its own runtime-compatible environment because it replaces
+PySpark; do not add it to the local Spark test environment.

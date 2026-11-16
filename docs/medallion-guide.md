@@ -23,7 +23,7 @@ outside tests; supply your own source data.
 
 ## Set up and run
 
-1. Install Python 3.11–3.13, Java 21, and Poetry; run `poetry install --with dev`.
+1. Install Python 3.11–3.13, Java 21, and Poetry 2.5.1; run `poetry install --with dev,local-spark,databricks-bundle`.
 2. Review and execute [`sql/bootstrap.sql`](../sql/bootstrap.sql) in your Unity
    Catalog metastore. Configure managed storage and team grants separately.
 3. Upload your CSV to `/Volumes/raw/landing/customer_files/customers.csv`, with
@@ -99,10 +99,17 @@ in this skeleton; add domain-specific merge behavior when needed.
 
 ## Deployment and sharing
 
+Bronze record hashes serialize timestamp values at full microsecond precision.
+When upgrading a bronze table created with the earlier millisecond hash format,
+run the pipeline once with `bronze_mode: "overwrite"` to rebuild hashes from the
+complete retained raw history before returning to merge mode. Use a fresh batch
+upper bound; previously committed stage bounds cannot be reused. Rebuilding from
+raw does not infer source deletions.
+
 The bundle builds a wheel and syncs the notebook/specification. `medallion_example`
 has no schedule and allows one concurrent run. Supply an existing Unity Catalog-enabled
-DBR 17.3 LTS cluster as `existing_cluster_id`; resolve workspace/principal/permission
-placeholders for your environment. `dev_local` loads only developer-local jobs;
+DBR 18 LTS cluster as `existing_cluster_id`; configure workspace authentication and
+bundle variables for your environment. `dev_local` loads only developer-local jobs;
 use `development` or `release` for the shared example. See
 [`databricks/README.md`](../databricks/README.md) for validation instructions.
 

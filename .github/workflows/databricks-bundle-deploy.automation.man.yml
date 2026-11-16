@@ -1,150 +1,96 @@
-name: Databricks Asset Bundle Deployment
-run-name: Deploy DAB on ${{ github.event.inputs.environment }} with target as ${{ github.event.inputs.databricks-target }} for ${{ github.ref_name }}
+name: Databricks Bundle Deployment
+run-name: Deploy ${{ inputs.databricks-target }} to ${{ inputs.environment }}
 
 on:
   workflow_dispatch:
     inputs:
       environment:
-        type: choice
-        description: "Environment"
+        type: environment
+        description: GitHub environment containing workspace variables and federation policy
         required: true
-        default: "region.dev"
-        options:
-          - "region.dev"
-          - "region.test"
-          - "region.prod"
       databricks-target:
         type: choice
-        description: "Databricks target"
+        description: Databricks bundle target
         required: true
-        default: "development"
-        options:
-          - "development"
-          - "release"
+        default: development
+        options: [development, release]
       trigger-pause-status:
         type: choice
-        description: "Trigger pause status"
+        description: Trigger pause status
         required: true
-        default: "PAUSED"
-        options:
-          - "PAUSED"
-          - "UNPAUSED"
+        default: PAUSED
+        options: [PAUSED, UNPAUSED]
       permissions-level:
         type: choice
-        description: "Permissions level for Databricks assets"
+        description: Engineering group permissions
         required: true
-        default: "CAN_MANAGE"
-        options:
-          - "CAN_MANAGE"
-          - "CAN_RUN"
-          - "CAN_VIEW"
+        default: CAN_MANAGE
+        options: [CAN_MANAGE, CAN_RUN, CAN_VIEW]
 
 permissions:
-  actions: read
-  id-token: write
-  pull-requests: write
-  contents: write
+  contents: read
+
+concurrency:
+  group: bundle-${{ inputs.environment }}-${{ inputs.databricks-target }}
+  cancel-in-progress: false
 
 jobs:
-  dab-deploy:
-    name: DAB Deploy
+  deploy:
+    name: Deploy Databricks bundle
+    permissions:
+      contents: read
+      id-token: write # Exchange a GitHub OIDC token for short-lived Databricks credentials.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: ${{ inputs.environment }}
+    env:
+      POETRY_VIRTUALENVS_IN_PROJECT: "true"
+      DATABRICKS_AUTH_TYPE: github-oidc
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_BUNDLE_ENGINE: direct
+      BUNDLE_TARGET: ${{ inputs.databricks-target }}
+      BUNDLE_VAR_existing_cluster_id: ${{ vars.DATABRICKS_CLUSTER_ID }}
+      BUNDLE_VAR_run_as_service_principal: ${{ vars.DATABRICKS_RUN_AS_CLIENT_ID }}
+      BUNDLE_VAR_engineering_group: ${{ vars.DATABRICKS_ENGINEERING_GROUP }}
+      BUNDLE_VAR_environment: ${{ inputs.environment }}
+      BUNDLE_VAR_trigger_pause_status: ${{ inputs.trigger-pause-status }}
+      BUNDLE_VAR_permissions_level: ${{ inputs.permissions-level }}
     steps:
-      - name: Checkout current repository
-        uses: actions/checkout@v4
-
-      - name: Install dependencies with Poetry from pyproject.toml
-        run: |
-          pip install poetry
-          poetry install --only databricks-bundle
-          poetry run pip show databricks-bundles
-
-      - name: Set environment variables
-        env:
-          ENVIRONMENT: ${{ inputs.environment }}
-        run: |
-          REGION="${ENVIRONMENT%%.*}"
-          REGION_UPPER="${REGION^^}"
-          ENV="${ENVIRONMENT##*.}"
-          ENV_UPPER="${ENV^^}"
-          ENV_UPPER_SHORT=${ENV_UPPER:0:1}
-          TRIGGER_PAUSE_STATUS="${{ inputs.trigger-pause-status }}"
-          PERMISSIONS_LEVEL="${{ inputs.permissions-level }}"
-
-          echo "REGION_UPPER=${REGION_UPPER}" >> $GITHUB_ENV
-          echo "ENV=${ENV}" >> $GITHUB_ENV
-          echo "ENV_UPPER=${ENV_UPPER}" >> $GITHUB_ENV
-          echo "ENV_UPPER_SHORT=${ENV_UPPER_SHORT}" >> $GITHUB_ENV
-          echo "KEYVAULT_NAME=<NAME OF YOUR KEYVAULT PER ENV REGION>" >> $GITHUB_ENV
-          echo "TRIGGER_PAUSE_STATUS=${TRIGGER_PAUSE_STATUS}" >> $GITHUB_ENV
-          echo "PERMISSIONS_LEVEL=${PERMISSIONS_LEVEL}" >> $GITHUB_ENV
-
-      - name: Login to Azure CLI
-        uses: azure/login@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          persist-credentials: false
 
-      - name: Az Keyvault Secrets
-        id: keyvault
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install deployment dependencies
         run: |
-          secrets=("databricks-sp-client-id databricks-sp-client-secret")
-          for secretName in ${secrets[@]}
-            do
-              value=$(az keyvault secret show --name $secretName --vault-name "${{ env.KEYVAULT_NAME}}" --query value --output tsv)
-              echo "::add-mask::$value"
-              echo "$secretName=$value" >> "$GITHUB_OUTPUT"
-            done
-        shell: bash
+          python -m pip install --upgrade pip==26.3 poetry==2.5.1
+          poetry sync --only databricks-bundle --no-root --no-interaction
 
-      - name: Set Databricks variables
-        run: |
-          DATABRICKS_WORKSPACE_NAME="<NAME OF YOUR DATABRICKS WORKSPACE PER ENV REGION>"
-          DATAPROCESSING_RESOURCE_GROUP_NAME="<NAME OF YOUR RESOURCE GROUP PER ENV REGION>"
-          DATABRICKS_DOMAIN=$(az databricks workspace show --resource-group "${DATAPROCESSING_RESOURCE_GROUP_NAME}" --name "${DATABRICKS_WORKSPACE_NAME}" | jq -r '.workspaceUrl')
-          DATABRICKS_HOST="https://${DATABRICKS_DOMAIN}"
-          DATABRICKS_ENV_ENGINEERING_GROUP="<YOUR DATABRICKS ENGINEERING GROUP PER ENV REGION>"
+      - name: Install Databricks CLI
+        uses: databricks/setup-cli@2da6132749245fbffb3c10d57cec219de3669967 # v1.26.0
+        with:
+          version: "1.26.0"
 
-          echo "DATABRICKS_HOST=${DATABRICKS_HOST}" >> $GITHUB_ENV
-          echo "DATABRICKS_WORKSPACE_NAME=${DATABRICKS_WORKSPACE_NAME}" >> $GITHUB_ENV
-          echo "DATAPROCESSING_RESOURCE_GROUP_NAME=${DATAPROCESSING_RESOURCE_GROUP_NAME}" >> $GITHUB_ENV
-          echo "DATABRICKS_DOMAIN=${DATABRICKS_DOMAIN}" >> $GITHUB_ENV
-          echo "DATABRICKS_ENV_ENGINEERING_GROUP=${DATABRICKS_ENV_ENGINEERING_GROUP}" >> $GITHUB_ENV
-          echo "DATABRICKS_CLIENT_ID=${{ steps.keyvault.outputs.databricks-sp-client-id }}" >> $GITHUB_ENV
-          echo "DATABRICKS_CLIENT_SECRET=${{ steps.keyvault.outputs.databricks-sp-client-secret }}" >> $GITHUB_ENV
-        shell: bash
-
-      - name: Replace Service Principal ID in Databricks YAML-files
-        run: |
-          sed -i "s|DATABRICKS_SP_ID_PLACEHOLDER|${{ env.DATABRICKS_CLIENT_ID }}|g" databricks/*.yml
-
-      - name: Extract current branch name
-        id: extract_branch_full
-        run: echo "BRANCH_NAME=$(echo ${GITHUB_REF#refs/heads/})" >> $GITHUB_ENV
-
-      - name: Replace Github branch in Databricks YAML-files
-        run: |
-          sed -i "s|GITHUB_BRANCH_DEPLOYMENT|${{env.BRANCH_NAME}}|g" databricks/*.yml
-
-      - name: Replace DATABRICKS_ENV_ENGINEERING_GROUP and settings in Databricks YAML-files
-        run: |
-          sed -i "s|DATABRICKS_ENV_ENGINEERING_GROUP|${{env.DATABRICKS_ENV_ENGINEERING_GROUP}}|g" databricks/*.yml
-          sed -i "s|ENV_PLACEHOLDER|${{env.ENV_UPPER}}|g" databricks/*.yml
-          sed -i "s|TRIGGER_PAUSE_STATUS_PLACEHOLDER|${{env.TRIGGER_PAUSE_STATUS}}|g" databricks/*.yml
-          sed -i "s|PERMISSIONS_LEVEL_PLACEHOLDER|${{env.PERMISSIONS_LEVEL}}|g" databricks/*.yml
-
-      - name: Create Starter Warehouse ID variable
-        run: |
-          STARTER_WAREHOUSE_ID=$(databricks warehouses list -o json | jq -r '.[] | select(.name == "Serverless Starter Warehouse") | .id')
-          echo "WAREHOUSE_ID=${STARTER_WAREHOUSE_ID}" >> $GITHUB_ENV
-
-      - name: Deploy Databricks Bundle
-        working-directory: ./databricks
+      - name: Check configuration and set deployment label
         env:
-          BUNDLE_VAR_warehouse_id: ${{ env.WAREHOUSE_ID }}
-          DATABRICKS_BUNDLE_ENV: ${{ inputs.databricks-target }}
+          BRANCH_NAME: ${{ github.ref_name }}
         run: |
-          databricks bundle validate
-          databricks bundle deploy
+          for name in DATABRICKS_HOST DATABRICKS_CLIENT_ID BUNDLE_VAR_existing_cluster_id BUNDLE_VAR_run_as_service_principal BUNDLE_VAR_engineering_group; do
+            if [ -z "${!name}" ]; then
+              echo "Missing GitHub environment variable: $name" >&2
+              exit 1
+            fi
+          done
+          label=$(printf '%s' "$BRANCH_NAME" | tr -c 'a-zA-Z0-9_-' '-')
+          echo "BUNDLE_VAR_deployment_name=$label" >> "$GITHUB_ENV"
+
+      - name: Validate and deploy with the direct engine
+        working-directory: databricks
+        run: |
+          databricks bundle validate --target "$BUNDLE_TARGET"
+          databricks bundle deploy --target "$BUNDLE_TARGET"
