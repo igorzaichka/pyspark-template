@@ -21,7 +21,7 @@ optional = true
 pyspark = "4.1.4"
 delta-spark = "4.4.1"
 # pandas 3 Arrow-backed strings fail Spark 4.1's Arrow serializer.
-pandas = "2.3.3"
+pandas = "3.1.1"
 # NumPy 2.5 requires Python 3.12; retain the latest Python 3.11-compatible line.
 numpy = [
     {version = "2.4.6", python = ">=3.11,<3.12"},
