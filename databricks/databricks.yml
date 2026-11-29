@@ -1,0 +1,170 @@
+# Databricks Asset Bundle configuration
+# https://learn.microsoft.com/en-us/azure/databricks/dev-tools/bundles/settings
+bundle:
+  name: medallion_template
+  engine: direct
+  # Match the CLI used by CI and the Python resource models.
+  databricks_cli_version: "= 1.26.0"
+
+# Bundle-scoped variables — override per target or at deploy time.
+variables:
+  deployment_name:
+    description: "Branch or team label used to isolate development deployments."
+    default: "local"
+  environment:
+    description: "Environment label for resource tags."
+    default: "dev"
+  run_as_service_principal:
+    description: "Application ID of the runtime service principal for shared targets."
+    default: "configure-for-shared-targets"
+  engineering_group:
+    description: "Workspace group receiving shared-target permissions."
+    default: "configure-for-shared-targets"
+  permissions_level:
+    description: "Shared engineering group permission level."
+    default: "CAN_MANAGE"
+  trigger_pause_status:
+    description: "PAUSED or UNPAUSED for deployed schedules and triggers."
+    default: "PAUSED"
+  existing_cluster_id:
+    description: "Optional all-purpose cluster ID; empty runs the example job on a pool-backed job cluster."
+    default: ""
+  spark_version:
+    description: "Databricks Runtime version for all cluster definitions."
+    default: "18.x-scala2.13"  # DBR 18 LTS: Spark 4.1 / Scala 2.13
+  node_type:
+    description: "Default worker node type."
+    default: "Standard_DS3_v2"
+  driver_node_type:
+    description: "Driver node type for the on-demand driver pool."
+    default: "Standard_DS3_v2"
+  driver_pool_max_capacity:
+    description: "Upper bound of on-demand driver VMs (one per concurrent job cluster)."
+    default: 4
+  worker_pool_max_capacity:
+    description: "Upper bound of spot worker VMs across concurrent job clusters."
+    default: 16
+  job_cluster_max_workers:
+    description: "Autoscaling ceiling enforced by the job cluster policy."
+    default: 4
+  manage_unity_catalog:
+    description: "true lets the bundle own schemas and volumes derived from examples/*.json (unprefixed targets only)."
+    default: false
+  key_vault_resource_id:
+    description: "Azure Key Vault resource ID; empty skips the Key Vault-backed secret scope."
+    default: ""
+  key_vault_dns_name:
+    description: "Azure Key Vault DNS name, e.g. https://<vault>.vault.azure.net/."
+    default: ""
+  spark_conf:
+    description: "Shared Spark config, enforced on job clusters by the cluster policy."
+    type: complex
+    default:
+      spark.sql.session.timeZone: "UTC"
+      spark.sql.adaptive.enabled: "true"
+      spark.sql.adaptive.coalescePartitions.enabled: "true"
+      spark.sql.adaptive.skewJoin.enabled: "true"
+      # Timestamp safety
+      spark.sql.parquet.datetimeRebaseModeInRead: "CORRECTED"
+      spark.sql.parquet.datetimeRebaseModeInWrite: "CORRECTED"
+      spark.sql.avro.datetimeRebaseModeInWrite: "CORRECTED"
+      spark.sql.parquet.int96RebaseModeInRead: "CORRECTED"
+      spark.sql.parquet.int96RebaseModeInWrite: "CORRECTED"
+      # Decimal precision
+      spark.sql.decimalOperations.allowPrecisionLoss: "false"
+      # Read
+      spark.databricks.io.cache.enabled: "true"
+      spark.databricks.adaptive.autoOptimizeShuffle.preshufflePartitionSizeInBytes: "16777216"
+      # Join
+      spark.sql.join.preferSortMergeJoin: "false"
+      spark.sql.autoBroadcastJoinThreshold: "209715200"
+      spark.databricks.adaptive.autoBroadcastJoinThreshold: "209715200"
+      # Write
+      spark.databricks.delta.properties.defaults.autoOptimize.optimizeWrite: "true"
+      # Auto liquid clustering: Delta automatically selects and maintains clustering columns (DBR 13.3+ LTS).
+      spark.databricks.delta.properties.defaults.clustering.auto: "linear"
+      # Delta features
+      spark.databricks.delta.properties.defaults.columnMapping.mode: "name"
+      spark.databricks.delta.properties.defaults.feature.clustering: "supported"
+      spark.databricks.delta.properties.defaults.enableRowTracking: "true"
+      spark.databricks.delta.properties.defaults.feature.domainMetadata: "supported"
+      spark.databricks.delta.properties.defaults.feature.timestampNtz: "supported"
+      spark.databricks.delta.properties.defaults.feature.v2Checkpoint: "supported"
+      spark.databricks.delta.properties.defaults.feature.allowColumnDefaults: "supported"
+
+# Static resources are YAML; resources computed from variables or pipeline configs are Python.
+# See docs/adr/0003-bundle-resources-yaml-vs-python.md.
+include:
+  - resources/*.yml
+
+python:
+  venv_path: ../.venv
+  # Functions called to load resources defined in Python. See jobs/__init__.py and resources/__init__.py.
+  resources:
+    - "jobs:load_resources"
+    - "resources:load_resources"
+
+artifacts:
+  application:
+    type: whl
+    path: ..
+    build: poetry build --format wheel
+
+sync:
+  paths:
+    - .
+    - ../examples
+
+targets:
+  dev_local:
+    # This target uses 'mode: development' to create a development copy.
+    # - Deployed resources get prefixed with '[dev my_user_name]'
+    # - Artifacts loaded to /Workspace/Users/${workspace.current_user.userName}/.bundle/
+    mode: development
+    default: true
+    permissions:
+    - user_name: ${workspace.current_user.userName}
+      level: CAN_MANAGE
+
+  development:
+    presets:
+      name_prefix: "[${var.deployment_name}]"
+      trigger_pause_status: ${var.trigger_pause_status}
+      tags:
+        environment: ${var.environment}
+        # project: PROJECT_NAME_PLACEHOLDER
+        # owner: OWNER_PLACEHOLDER
+        # cost_center: COST_CENTER_PLACEHOLDER
+        # application: APPLICATION_NAME_PLACEHOLDER
+        # department: DEPARTMENT_PLACEHOLDER
+    default: false
+    run_as:
+      service_principal_name: ${var.run_as_service_principal}
+    permissions:
+      - service_principal_name: ${var.run_as_service_principal}
+        level: CAN_MANAGE
+      - group_name: ${var.engineering_group}
+        level: ${var.permissions_level}
+    workspace:
+      root_path: /Workspace/bundles/${var.deployment_name}/${bundle.name}/${bundle.target}
+
+  release:
+    presets:
+      trigger_pause_status: ${var.trigger_pause_status}
+      tags:
+        environment: ${var.environment}
+        # project: PROJECT_NAME_PLACEHOLDER
+        # owner: OWNER_PLACEHOLDER
+        # cost_center: COST_CENTER_PLACEHOLDER
+        # application: APPLICATION_NAME_PLACEHOLDER
+        # department: DEPARTMENT_PLACEHOLDER
+    default: false
+    run_as:
+      service_principal_name: ${var.run_as_service_principal}
+    permissions:
+      - service_principal_name: ${var.run_as_service_principal}
+        level: CAN_MANAGE
+      - group_name: ${var.engineering_group}
+        level: ${var.permissions_level}
+    workspace:
+      root_path: /Workspace/bundles/release/${bundle.name}

@@ -1,0 +1,48 @@
+FROM python:3.12-slim-trixie
+
+ARG POETRY_VERSION=2.5.1
+
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && apt-get install --yes --no-install-recommends ca-certificates openjdk-21-jre-headless \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /opt/java \
+    && ln -s /usr/lib/jvm/java-21-openjdk-* /opt/java/openjdk \
+    && useradd --create-home --uid 10001 tester
+
+ENV JAVA_HOME=/opt/java/openjdk \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN python -m pip install --upgrade "pip==26.3" \
+    && python -m venv /opt/poetry \
+    && /opt/poetry/bin/pip install --upgrade "pip==26.3" "poetry==${POETRY_VERSION}" \
+    && python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade "pip==26.3"
+
+ENV VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:${PATH}"
+
+WORKDIR /workspace
+COPY pyproject.toml poetry.lock ./
+RUN --mount=type=cache,target=/root/.cache/pypoetry \
+    /opt/poetry/bin/poetry install --only main,dev,local-spark,databricks-bundle --no-root --no-interaction --no-ansi \
+    && chown tester:tester /workspace
+
+COPY --chown=tester:tester src/ src/
+COPY --chown=tester:tester tests/ tests/
+COPY --chown=tester:tester scripts/ scripts/
+COPY --chown=tester:tester examples/ examples/
+# Bundle tests import databricks/jobs and databricks/resources and read the bundle YAML and app source.
+COPY --chown=tester:tester databricks/ databricks/
+
+ENV HOME=/home/tester \
+    SPARK_LOCAL_IP=127.0.0.1 \
+    JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=2" \
+    PYSPARK_PYTHON=/opt/venv/bin/python \
+    PYSPARK_DRIVER_PYTHON=/opt/venv/bin/python \
+    PYSPARK_SUBMIT_ARGS="--conf spark.jars.ivy=/tmp/spark-ivy --conf spark.sql.warehouse.dir=/tmp/spark-warehouse --conf spark.databricks.delta.snapshotPartitions=2 --conf spark.ui.showConsoleProgress=false pyspark-shell"
+
+USER tester
+CMD ["python", "-m", "pytest"]

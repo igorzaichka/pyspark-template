@@ -1,0 +1,39 @@
+# Shared compute for the shared targets. Static configuration stays in YAML (see ADR 0003).
+# Defined per target so `dev_local` deploys never need pool-creation rights; the
+# `development` and `release` targets reuse one definition through a YAML anchor.
+# Presets add the target name prefix and tags; bundle-level permissions grant the
+# run-as principal and engineering group access (CAN_MANAGE / CAN_ATTACH_TO).
+#
+# A pool has one availability type, so drivers and workers use separate pools:
+# an evicted driver fails the run, while Spark retries tasks of an evicted worker.
+targets:
+  development:
+    resources: &compute_resources
+      instance_pools:
+        medallion_driver_pool:
+          instance_pool_name: pool_medallion_driver
+          node_type_id: ${var.driver_node_type}
+          # No warm VMs: an idle pool costs nothing; VM start-up is paid only on demand.
+          min_idle_instances: 0
+          max_capacity: ${var.driver_pool_max_capacity}
+          idle_instance_autotermination_minutes: 15
+          preloaded_spark_versions:
+            - ${var.spark_version}
+          enable_elastic_disk: true
+          azure_attributes:
+            availability: ON_DEMAND_AZURE
+        medallion_worker_pool:
+          instance_pool_name: pool_medallion_worker_spot
+          node_type_id: ${var.node_type}
+          min_idle_instances: 0
+          max_capacity: ${var.worker_pool_max_capacity}
+          idle_instance_autotermination_minutes: 15
+          preloaded_spark_versions:
+            - ${var.spark_version}
+          enable_elastic_disk: true
+          azure_attributes:
+            availability: SPOT_AZURE
+            # -1 bids up to the on-demand price: evictions happen for capacity, never price.
+            spot_bid_max_price: -1
+  release:
+    resources: *compute_resources

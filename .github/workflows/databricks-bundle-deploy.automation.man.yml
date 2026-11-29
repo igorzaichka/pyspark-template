@@ -1,0 +1,97 @@
+name: Databricks Bundle Deployment
+run-name: Deploy ${{ inputs.databricks-target }} to ${{ inputs.environment }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: environment
+        description: GitHub environment containing workspace variables and federation policy
+        required: true
+      databricks-target:
+        type: choice
+        description: Databricks bundle target
+        required: true
+        default: development
+        options: [development, release]
+      trigger-pause-status:
+        type: choice
+        description: Trigger pause status
+        required: true
+        default: PAUSED
+        options: [PAUSED, UNPAUSED]
+      permissions-level:
+        type: choice
+        description: Engineering group permissions
+        required: true
+        default: CAN_MANAGE
+        options: [CAN_MANAGE, CAN_RUN, CAN_VIEW]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bundle-${{ inputs.environment }}-${{ inputs.databricks-target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Databricks bundle
+    permissions:
+      contents: read
+      id-token: write # Exchange a GitHub OIDC token for short-lived Databricks credentials.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    env:
+      POETRY_VIRTUALENVS_IN_PROJECT: "true"
+      DATABRICKS_AUTH_TYPE: github-oidc
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_BUNDLE_ENGINE: direct
+      BUNDLE_TARGET: ${{ inputs.databricks-target }}
+      BUNDLE_VAR_existing_cluster_id: ${{ vars.DATABRICKS_CLUSTER_ID }}
+      BUNDLE_VAR_run_as_service_principal: ${{ vars.DATABRICKS_RUN_AS_CLIENT_ID }}
+      BUNDLE_VAR_engineering_group: ${{ vars.DATABRICKS_ENGINEERING_GROUP }}
+      BUNDLE_VAR_environment: ${{ inputs.environment }}
+      BUNDLE_VAR_trigger_pause_status: ${{ inputs.trigger-pause-status }}
+      BUNDLE_VAR_permissions_level: ${{ inputs.permissions-level }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install deployment dependencies
+        run: |
+          python -m pip install --upgrade pip==26.3 poetry==2.5.1
+          poetry sync --only databricks-bundle --no-root --no-interaction
+
+      - name: Install Databricks CLI
+        uses: databricks/setup-cli@2da6132749245fbffb3c10d57cec219de3669967 # v1.26.0
+        with:
+          version: "1.26.0"
+
+      - name: Check configuration and set deployment label
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          # DATABRICKS_CLUSTER_ID is optional: empty runs the example job on the pool-backed job cluster.
+          for name in DATABRICKS_HOST DATABRICKS_CLIENT_ID BUNDLE_VAR_run_as_service_principal BUNDLE_VAR_engineering_group; do
+            if [ -z "${!name}" ]; then
+              echo "Missing GitHub environment variable: $name" >&2
+              exit 1
+            fi
+          done
+          label=$(printf '%s' "$BRANCH_NAME" | tr -c 'a-zA-Z0-9_-' '-')
+          echo "BUNDLE_VAR_deployment_name=$label" >> "$GITHUB_ENV"
+
+      - name: Validate and deploy with the direct engine
+        working-directory: databricks
+        run: |
+          databricks bundle validate --target "$BUNDLE_TARGET"
+          databricks bundle deploy --target "$BUNDLE_TARGET"

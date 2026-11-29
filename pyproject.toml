@@ -1,0 +1,163 @@
+[tool.poetry]
+name = "pyspark-template"
+version = "1.0.0"
+description = "Professional PySpark project template with modern Python tooling"
+authors = ["Your Name <you@example.com>"]
+readme = "README.md"
+packages = [{ include = "src" }]
+
+[tool.poetry.dependencies]
+python = ">=3.11,<3.14"
+python-dotenv = "1.2.4"
+pydantic = "2.14.3"
+pydantic-settings = "2.16.3"
+
+# Databricks supplies these libraries; install this group for local execution.
+[tool.poetry.group.local-spark]
+optional = true
+
+[tool.poetry.group.local-spark.dependencies]
+# Match the Spark 4.1 runtime family in Databricks Runtime 18 LTS.
+pyspark = "4.1.4"
+delta-spark = "4.4.1"
+# pandas 3 Arrow-backed strings fail Spark 4.1's Arrow serializer.
+pandas = "2.3.3"
+# NumPy 2.5 requires Python 3.12; retain the latest Python 3.11-compatible line.
+numpy = [
+    {version = "2.4.6", python = ">=3.11,<3.12"},
+    {version = "2.5.4", python = ">=3.12,<3.14"},
+]
+pyarrow = "26.0.1"
+
+[tool.poetry.group.dev.dependencies]
+ruff = "0.17.5"
+mypy = "2.4.1"
+sqlfluff = "4.5.0"
+pytest = "9.2.0"
+pytest-cov = "7.1.0"
+pre-commit = "4.7.0"
+coverage = "7.17.3"
+bandit = {version = "1.9.4", extras = ["toml"]}
+pytest-xdist = "3.8.0"
+pytest-benchmark = "5.3.1"
+pip-audit = "2.10.1"
+pip-licenses = "5.5.5"
+pymarkdownlnt = "0.9.42"
+
+[tool.poetry.group.local-databricks]
+optional = true
+
+[tool.poetry.group.local-databricks.dependencies]
+databricks-sdk = { version = "0.166.0", extras = ["notebook"] }
+nbformat = "5.11.1"
+
+[tool.poetry.group.databricks-bundle]
+optional = true
+
+[tool.poetry.group.databricks-bundle.dependencies]
+databricks-bundles = "1.26.0"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "B", "I", "C90", "D", "SIM"]
+ignore = [
+    "E203",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D", "S101"]
+"src/__init__.py" = ["F401"]
+"databricks/notebooks/*" = ["E402", "D", "F821"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[build-system]
+requires = ["poetry-core==2.5.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+omit = ["tests/*", "venv/*", ".venv/*"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "venv", "build", "dist"]
+skips = ["B101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-p no:databricks -q --disable-warnings --cov=src"
+markers = [
+    "smoke: mark test as smoke test",
+    "regression: mark test as regression test",
+]
+
+[tool.sqlfluff.core]
+dialect = "databricks"
+templater = "placeholder"
+sql_file_exts = ".sql,.sql.j2,.dml,.ddl"
+max_line_length = 120
+large_file_skip_byte_limit = 0
+
+[tool.sqlfluff.indentation]
+indented_joins = true
+indented_using_on = true
+template_blocks_indent = true
+
+[tool.sqlfluff.rules.capitalisation.keywords]
+capitalisation_policy = "upper"
+
+[tool.sqlfluff.rules.capitalisation.identifiers]
+extended_capitalisation_policy = "lower"
+
+[tool.sqlfluff.rules.capitalisation.functions]
+extended_capitalisation_policy = "upper"
+
+[tool.sqlfluff.rules.capitalisation.literals]
+capitalisation_policy = "upper"
+
+[tool.sqlfluff.rules.capitalisation.types]
+extended_capitalisation_policy = "upper"
+
+[tool.sqlfluff.templater]
+unwrap_wrapped_queries = true
+
+[tool.sqlfluff.templater.placeholder]
+param_regex = '(?i)(?:\$\{\{|\$\{|[{:])(?P<param_name>\w+)(?:\}\}|\})?'
+
+[tool.pymarkdown]
+plugins.md013.enabled = false
+plugins.md007.indent = 4
+plugins.md024.siblings_only = true
+plugins.md029.style = "ordered"
+plugins.md041.enabled = false
+
+[tool.mypy]
+python_version = "3.11"
+namespace_packages = true
+ignore_missing_imports = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+strict_optional = true
+warn_return_any = true
+warn_unused_configs = true
+warn_unused_ignores = true
+no_implicit_reexport = true

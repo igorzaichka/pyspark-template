@@ -1,0 +1,21 @@
+# Send only test inputs; local environments, logs, and credentials stay outside.
+**
+!Dockerfile.test
+!.dockerignore
+!pyproject.toml
+!poetry.lock
+!README.md
+!src/
+!src/**
+!tests/
+!tests/**
+!scripts/
+!scripts/**
+!examples/
+!examples/**
+!databricks/
+!databricks/**
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

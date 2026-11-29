@@ -1,0 +1,59 @@
+{
+    "pipeline_id": "customers",
+    "source": {
+        "format": "csv",
+        "path": "/Volumes/raw/landing/customer_files/customers.csv",
+        "options": {
+            "header": "true"
+        },
+        "schema_definition": {
+            "type": "struct",
+            "fields": [
+                {
+                    "name": "Customer ID",
+                    "type": "long",
+                    "nullable": true,
+                    "metadata": {}
+                },
+                {
+                    "name": "Name",
+                    "type": "string",
+                    "nullable": true,
+                    "metadata": {}
+                },
+                {
+                    "name": "Country",
+                    "type": "string",
+                    "nullable": true,
+                    "metadata": {}
+                },
+                {
+                    "name": "Status",
+                    "type": "string",
+                    "nullable": true,
+                    "metadata": {}
+                },
+                {
+                    "name": "Updated At",
+                    "type": "timestamp",
+                    "nullable": true,
+                    "metadata": {}
+                }
+            ]
+        },
+        "watermark_column": "Updated At"
+    },
+    "raw_table": "raw.crm.customers",
+    "bronze_table": "bronze.crm.customers",
+    "checkpoint_table": "raw.pipeline_control.checkpoints",
+    "keys": [
+        "customer_id"
+    ],
+    "sequence_by": [
+        "updated_at"
+    ],
+    "bronze_mode": "merge",
+    "silver_table": "silver.company.customers",
+    "gold_table": "gold.customer_product.active_customers_by_country",
+    "gold_source": "silver"
+}
